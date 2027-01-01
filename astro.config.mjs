@@ -13,7 +13,8 @@ export default defineConfig({
     mdx(),
     // sitemap.xml 자동 생성 → Search Console 에 제출할 파일
     sitemap({
-      filter: (page) => !page.includes('/404'),
+      // 글쓰기 화면은 검색 색인 대상이 아닙니다
+      filter: (page) => !page.includes('/404') && !page.includes('/admin'),
       changefreq: 'weekly',
       lastmod: new Date(),
     }),

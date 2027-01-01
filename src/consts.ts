@@ -38,6 +38,13 @@ export const AUTHOR = {
 /** 언어 — 검색엔진이 한국어 페이지로 인식하게 합니다. */
 export const SITE_LANG = 'ko-KR';
 
+/** 글쓰기 화면(/admin)이 글을 저장할 GitHub 저장소 */
+export const GITHUB = {
+  owner: '0702080',
+  repo: 'interlock-blog',
+  branch: 'main',
+};
+
 /** 상단 메뉴 */
 export const NAV = [
   { label: '전체 글', href: '/' },

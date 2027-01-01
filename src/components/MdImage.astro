@@ -2,12 +2,15 @@
 /**
  * 본문 안의 사진.
  *
- * 마크다운의 ![설명](주소) 와 웹 편집기가 넣은 사진이 전부 이걸로 그려집니다.
+ * 마크다운의 ![설명](주소) 와 글쓰기 화면에서 올린 사진이 전부 이걸로 그려집니다.
  * 업로드 폴더의 사진이면 WebP 로 바꾸고 화면 크기별 버전을 만들어 붙입니다.
+ *
+ * 주소 뒤에 ?w=60 을 붙이면 본문 너비의 60% 로 줄여서 가운데 놓습니다.
+ * (글쓰기 화면에서 사진 모서리를 끌면 이 값이 자동으로 들어갑니다)
  */
 import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
-import { resolveUpload } from '../lib/images';
+import { resolveUpload, widthFromSrc } from '../lib/images';
 
 interface Props {
   src?: string | ImageMetadata;
@@ -17,15 +20,17 @@ interface Props {
 
 const { src, alt = '', title } = Astro.props;
 const resolved = resolveUpload(src);
+const pct = widthFromSrc(src);
+const plainSrc = typeof src === 'string' ? src.split('?')[0] : undefined;
 ---
 
 {resolved ? (
-  <figure class="md-fig">
+  <figure class="md-fig" style={pct ? `width:${pct}%` : undefined}>
     <Image
       src={resolved}
       alt={alt}
       widths={[480, 760, 1200]}
-      sizes="(max-width: 800px) 100vw, 760px"
+      sizes={pct ? `${Math.round((760 * pct) / 100)}px` : '(max-width: 800px) 100vw, 760px'}
       loading="lazy"
       decoding="async"
     />
@@ -33,11 +38,11 @@ const resolved = resolveUpload(src);
   </figure>
 ) : (
   /* 업로드 폴더 밖이거나 외부 주소 — 최적화 없이 그대로 */
-  <img src={typeof src === 'string' ? src : undefined} alt={alt} loading="lazy" decoding="async" />
+  <img src={plainSrc} alt={alt} loading="lazy" decoding="async" />
 )}
 
 <style>
-  .md-fig { margin-block: 2rem; }
+  .md-fig { margin: 2rem auto; max-width: 100%; }
   .md-fig :global(img) {
     width: 100%; height: auto; display: block;
     border-radius: 10px; border: 1px solid var(--line);

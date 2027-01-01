@@ -25,8 +25,19 @@ export function resolveUpload(src?: string | ImageMetadata): ImageMetadata | und
   // 외부 주소는 최적화 대상이 아닙니다
   if (/^https?:\/\//.test(src)) return undefined;
 
-  const key = src.startsWith('/') ? src : `/${src}`;
+  // ?w=60 같은 크기 지정을 떼어내고 찾습니다
+  const clean = src.split('?')[0];
+  const key = clean.startsWith('/') ? clean : `/${clean}`;
   return uploads[key]?.default;
+}
+
+/** 주소 뒤의 ?w=60 을 읽어 퍼센트 너비로 돌려줍니다. 없으면 undefined. */
+export function widthFromSrc(src?: string | ImageMetadata): number | undefined {
+  if (typeof src !== 'string') return undefined;
+  const m = /[?&]w=(\d{1,3})/.exec(src);
+  if (!m) return undefined;
+  const n = Number(m[1]);
+  return n >= 10 && n <= 100 ? n : undefined;
 }
 
 /** 업로드 폴더에 실제로 들어있는 사진 개수 (점검용) */

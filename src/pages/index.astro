@@ -122,12 +122,17 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
       }
     }
 
+    // 타일 안에 링크와 사진이 있어 브라우저가 자체 드래그를 시작해 버립니다.
+    // 그러면 pointerup 이 우리에게 오지 않아 카드가 커서에 계속 붙습니다.
+    list.addEventListener('dragstart', (ev) => ev.preventDefault());
+
     list.addEventListener('pointerdown', (ev) => {
       // 휴대폰에서는 화면을 쓸어 내려야 하므로 손가락 조작은 제외합니다
       if (ev.pointerType === 'touch') return;
+      if (ev.button !== 0) return;                       // 왼쪽 버튼만
       const tile = ev.target.closest && ev.target.closest('.tile');
       if (!tile) return;
-      start = { tile, x: ev.clientX, y: ev.clientY };
+      start = { tile, x: ev.clientX, y: ev.clientY, id: ev.pointerId };
     });
 
     window.addEventListener('pointermove', (ev) => {
@@ -154,6 +159,8 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
         tile.classList.add('is-source');      // 원래 자리는 점선 빈칸으로
         list.classList.add('is-dragging');
         document.body.classList.add('is-grabbing');
+        // 커서가 어디로 가든 이후 이벤트를 놓치지 않게 붙잡아 둡니다
+        try { list.setPointerCapture(start.id); } catch {}
       }
 
       ghost.style.transform =
@@ -174,9 +181,10 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
       withSlide(() => over.parentNode.insertBefore(start.tile, ref));
     });
 
-    window.addEventListener('pointerup', () => {
+    function finishDrag() {
       if (!start) return;
       const tile = start.tile;
+      try { list.releasePointerCapture(start.id); } catch {}
       start = null;
       if (!dragging) return;              // 그냥 클릭 — 글이 정상적으로 열리도록 둡니다
       dragging = false;
@@ -201,7 +209,12 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
 
       draggedAt = Date.now();
       scheduleSave();
-    });
+    }
+
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+    // 창을 벗어나거나 포커스를 잃어도 카드가 붙어 있지 않도록
+    window.addEventListener('blur', finishDrag);
 
     /* ---------- 자동 저장 ---------- */
     let timer = null;

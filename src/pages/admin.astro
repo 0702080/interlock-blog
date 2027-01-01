@@ -144,7 +144,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
 
   const $ = (s) => document.querySelector(s);
   let token = '';
-  let current = { slug: '', sha: null };
+  let current = { slug: '', sha: null, extra: [] };
   const blobUrls = new Map();
 
   /* ---------- 인코딩 ---------- */
@@ -501,7 +501,11 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
      ==================================================================== */
   const yq = (s) => JSON.stringify(String(s ?? ''));
 
-  function buildFile(d, body) {
+  // 편집기가 화면에 두지 않는 항목들. 저장할 때 지우지 않고 그대로 돌려놓습니다.
+  // (목록 순서 order, 대표사진 cover 등이 편집할 때마다 날아가던 문제)
+  const MANAGED = ['title', 'description', 'pubDate', 'updatedDate', 'tags', 'draft', 'spacing', 'slug'];
+
+  function buildFile(d, body, extra) {
     const fm = [
       '---',
       `title: ${yq(d.title)}`,
@@ -511,6 +515,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
       d.tags.length ? `tags: [${d.tags.map(yq).join(', ')}]` : null,
       d.spacing && d.spacing !== 'normal' ? `spacing: ${d.spacing}` : null,
       d.draft ? 'draft: true' : null,
+      ...(extra || []),
       '---',
       '',
     ].filter((x) => x !== null).join('\n');
@@ -520,12 +525,14 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
   function parseFile(text) {
     const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
     const d = { title: '', description: '', pubDate: '', tags: [], draft: false, spacing: 'normal' };
+    const extra = [];
     let body = text;
     if (m) {
       body = text.slice(m[0].length);
       for (const line of m[1].split(/\r?\n/)) {
         const kv = /^(\w+):\s*(.*)$/.exec(line);
-        if (!kv) continue;
+        if (!kv) { if (line.trim()) extra.push(line); continue; }
+        if (!MANAGED.includes(kv[1])) { extra.push(line); continue; }
         const [, k, raw] = kv;
         let v = raw.trim();
         if (k === 'tags') {
@@ -539,7 +546,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
         }
       }
     }
-    return { data: d, body };
+    return { data: d, body, extra };
   }
 
   /* ====================================================================
@@ -569,8 +576,8 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     say('불러오는 중...');
     try {
       const f = await gh(`/repos/${OWNER}/${REPO}/contents/${POSTS}/${slug}/index.mdx?ref=${BRANCH}`);
-      const { data, body } = parseFile(b64dec(f.content));
-      current = { slug, sha: f.sha };
+      const { data, body, extra } = parseFile(b64dec(f.content));
+      current = { slug, sha: f.sha, extra };
       $('#fTitle').value = data.title || '';
       $('#fDesc').value = data.description || '';
       $('#fSlug').value = slug;
@@ -591,7 +598,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
   }
 
   function newPost() {
-    current = { slug: '', sha: null };
+    current = { slug: '', sha: null, extra: [] };
     $('#fTitle').value = '';
     $('#fDesc').value = '';
     $('#fSlug').value = '';
@@ -645,6 +652,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     const body = htmlToMd(doc.innerHTML);
     const path = `${POSTS}/${slug}/index.mdx`;
     const sha = current.slug === slug ? current.sha : null;
+    const keepExtra = current.slug === slug ? current.extra : [];
 
     // 기존 글을 고치면 오늘을 수정일로 기록합니다.
     // 목록이 '마지막으로 손댄 날' 순서라, 이게 있어야 위로 올라옵니다.
@@ -654,8 +662,8 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     say('저장 중...');
     $('#btnSave').disabled = true;
     try {
-      const res = await putFile(path, b64enc(buildFile({ title, description, pubDate, updatedDate, tags, draft, spacing }, body)), `글: ${title}`, sha);
-      current = { slug, sha: res.content.sha };
+      const res = await putFile(path, b64enc(buildFile({ title, description, pubDate, updatedDate, tags, draft, spacing }, body, keepExtra)), `글: ${title}`, sha);
+      current = { slug, sha: res.content.sha, extra: keepExtra };
       say(
         draft
           ? '초안으로 저장했습니다 — 사이트에는 아직 올라가지 않습니다. 공개하려면 초안 체크를 끄고 다시 저장하세요.'

@@ -22,14 +22,20 @@ export function coverSrc(p: Post): string | undefined {
 
 /**
  * 초안을 뺀 전체 글.
- * 직접 정한 순서(order)가 있으면 그게 우선, 없으면 마지막으로 손댄 날 최신순.
+ *
+ * 1. 순서를 따로 정하지 않은 글이 먼저 (= 새로 쓴 글은 항상 맨 앞에 보입니다)
+ * 2. 그 안에서는 마지막으로 손댄 날 최신순
+ * 3. 드래그로 자리를 정해 둔 글(order)이 그 뒤에, 정한 순서대로
+ *
+ * order 를 큰 값으로 두면 새 글이 맨 뒤로 밀려 안 보인다고 느끼게 됩니다.
  */
 export async function getSortedPosts(): Promise<Post[]> {
   const posts = await getCollection('posts', ({ data }) => !data.draft);
   return posts.sort((a, b) => {
-    const oa = a.data.order ?? Number.MAX_SAFE_INTEGER;
-    const ob = b.data.order ?? Number.MAX_SAFE_INTEGER;
-    if (oa !== ob) return oa - ob;
-    return lastTouched(b).valueOf() - lastTouched(a).valueOf();
+    const oa = a.data.order, ob = b.data.order;
+    if (oa == null && ob == null) return lastTouched(b).valueOf() - lastTouched(a).valueOf();
+    if (oa == null) return -1;          // 순서 미지정 = 새 글 → 앞으로
+    if (ob == null) return 1;
+    return oa - ob;
   });
 }

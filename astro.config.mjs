@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
+import remarkBreaks from 'remark-breaks';
 
 // ⚠ site / base 를 바꿀 때는 src/consts.ts 의 SITE_URL / BASE_PATH 도 같이 바꾸세요.
 //   (설정 파일에서는 .ts 를 불러올 수 없어 값이 두 군데에 있습니다.)
@@ -21,6 +22,9 @@ export default defineConfig({
   ],
 
   markdown: {
+    // Enter 한 번을 줄바꿈으로 처리합니다.
+    // 마크다운 기본값은 '같은 문단'이라 글쓰기 화면과 실제 사이트가 어긋납니다.
+    remarkPlugins: [remarkBreaks],
     shikiConfig: { theme: 'github-dark', wrap: true },
   },
 

@@ -2,9 +2,11 @@
 /**
  * 글쓰기 화면 — /admin/
  *
- * 서버가 없는 사이트라서, 브라우저가 GitHub API 로 직접 글을 저장합니다.
- * 처음 한 번 GitHub 토큰을 넣으면 그 브라우저에만 저장되고, 다음부터는 바로 열립니다.
- * 토큰은 이 컴퓨터 밖으로 나가지 않습니다 (GitHub 외 어디에도 보내지 않습니다).
+ * 보이는 대로 쓰는 편집기입니다. 마크다운 기호를 쓸 필요가 없습니다.
+ * 저장할 때 내부에서 마크다운(.mdx)으로 바꿔 GitHub 에 올립니다.
+ *
+ * 서버가 없는 사이트라서 브라우저가 GitHub API 로 직접 저장합니다.
+ * 토큰은 이 브라우저에만 보관되고 GitHub 외 어디로도 전송되지 않습니다.
  */
 import Base from '../layouts/Base.astro';
 import { GITHUB, url } from '../consts';
@@ -32,14 +34,13 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
             <code>Tokens (classic)</code> 쪽은 아래 항목이 나오지 않습니다.
           </span>
         </li>
-        <li><b>Token name</b> → 아무 이름 (예: 인터락 노트 글쓰기)</li>
-        <li><b>Expiration</b> → 1년 또는 <code>No expiration</code> (만료되면 다시 연결해야 합니다)</li>
+        <li><b>Token name</b> → 아무 이름</li>
         <li><b>Repository access</b> → <code>Only select repositories</code> → <code>{GITHUB.repo}</code></li>
         <li>
-          <b>Permissions</b> → <code>Repository permissions</code> → <code>Contents</code> 를 <code>Read and write</code>
-          <span class="note">목록이 길어서 스크롤해야 나옵니다. 검색창에 <code>contents</code> 를 치면 빠릅니다.</span>
+          <b>Permissions</b> → <code>Add permissions</code> → <code>Contents</code> 를 <code>Read and write</code>
+          <span class="note">Metadata 는 자동으로 따라붙습니다. 그대로 두세요.</span>
         </li>
-        <li>맨 아래 <b>Generate token</b> → 나온 <code>github_pat_...</code> 값을 아래에 붙여넣기</li>
+        <li>맨 아래 <b>Generate token</b> → 복사 아이콘으로 복사해 아래에 붙여넣기</li>
       </ol>
 
       <div class="setup__row">
@@ -49,7 +50,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
       <p class="setup__msg" id="setupMsg"></p>
 
       <p class="setup__warn">
-        토큰은 비밀번호와 같습니다. 공용 컴퓨터에서는 쓰지 마시고, 다른 사람에게 알려주지 마세요.
+        토큰은 비밀번호와 같습니다. 화면 캡처로 남기거나 다른 사람에게 보내지 마세요.
         위 설정대로 만들면 이 저장소의 파일만 고칠 수 있습니다.
       </p>
     </section>
@@ -82,40 +83,48 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
       </div>
 
       <div class="ed__tools">
-        <button data-md="h2">제목</button>
-        <button data-md="bold">굵게</button>
-        <button data-md="list">목록</button>
-        <button data-md="quote">인용</button>
-        <button data-md="code">코드</button>
-        <button data-md="warn">주의상자</button>
+        <select class="tool tool--sel" id="blockSel" title="문단 종류">
+          <option value="p">본문</option>
+          <option value="h2">큰 제목</option>
+          <option value="h3">작은 제목</option>
+          <option value="blockquote">인용</option>
+          <option value="pre">코드</option>
+        </select>
         <span class="sep"></span>
-        <button id="btnPick">사진 넣기</button>
+        <button class="tool" data-cmd="bold" title="굵게 (Ctrl+B)"><b>가</b></button>
+        <button class="tool" data-cmd="italic" title="기울임 (Ctrl+I)"><i>가</i></button>
+        <button class="tool" data-cmd="insertUnorderedList" title="목록">• 목록</button>
+        <button class="tool" data-cmd="insertOrderedList" title="번호 목록">1. 번호</button>
+        <button class="tool" id="btnLink" title="링크 넣기">링크</button>
+        <button class="tool" id="btnCallout" title="주의 상자">주의상자</button>
+        <span class="sep"></span>
+        <button class="tool tool--go" id="btnPick">사진 넣기</button>
         <input type="file" id="filePick" accept="image/*" multiple hidden />
-        <span class="tools__hint">사진을 끌어다 놓거나 붙여넣기(Ctrl+V)도 됩니다</span>
+        <span class="sep"></span>
+        <button class="tool" data-cmd="removeFormat" title="서식 지우기">서식 지우기</button>
+        <span class="tools__hint">사진은 끌어다 놓거나 Ctrl+V 로도 넣을 수 있습니다</span>
       </div>
 
-      <div class="ed__panes">
-        <div class="pane pane--write" id="dropzone">
-          <textarea id="body" spellcheck="false" placeholder="여기에 본문을 씁니다."></textarea>
-          <div class="drop" id="dropHint">여기에 놓으면 사진이 올라갑니다</div>
-        </div>
-        <div class="pane pane--prev">
-          <div class="prose" id="preview"></div>
-        </div>
+      <div class="ed__wrap" id="dropzone">
+        <div class="paper prose" id="doc" contenteditable="true" spellcheck="false"></div>
+        <div class="drop" id="dropHint">여기에 놓으면 사진이 올라갑니다</div>
       </div>
 
       <p class="ed__foot">
         저장하면 GitHub 에 올라가고 1~2분 뒤 사이트에 반영됩니다 ·
-        <a id="linkRun" href={`https://github.com/${GITHUB.owner}/${GITHUB.repo}/actions`} target="_blank" rel="noopener">배포 상태 보기 ↗</a> ·
-        <a href={url('/')}>사이트 보기</a>
+        <a href={`https://github.com/${GITHUB.owner}/${GITHUB.repo}/actions`} target="_blank" rel="noopener">배포 상태 ↗</a> ·
+        <a href={url('/')}>사이트 보기</a> ·
+        <button class="linklike" id="btnSrc">원본 보기</button>
       </p>
+      <pre class="srcbox" id="srcbox" hidden></pre>
     </section>
   </div>
 </Base>
 
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" is:inline></script>
+<script src="https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js" is:inline></script>
 
-<script is:inline define:vars={{ OWNER: GITHUB.owner, REPO: GITHUB.repo, BRANCH: GITHUB.branch, RAW, SITE_BASE: url('/') }}>
+<script is:inline define:vars={{ OWNER: GITHUB.owner, REPO: GITHUB.repo, BRANCH: GITHUB.branch, RAW }}>
   const API = 'https://api.github.com';
   const POSTS = 'src/content/posts';
   const UPLOADS = 'src/assets/uploads';
@@ -123,26 +132,22 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
 
   const $ = (s) => document.querySelector(s);
   let token = '';
-  let current = { slug: '', sha: null };      // 편집 중인 글
-  const blobUrls = new Map();                  // 업로드 직후 미리보기용
+  let current = { slug: '', sha: null };
+  const blobUrls = new Map();
 
-  /* ---------- 공통 ---------- */
+  /* ---------- 인코딩 ---------- */
   const b64enc = (str) => {
     const bytes = new TextEncoder().encode(str);
     let bin = '';
     bytes.forEach((b) => (bin += String.fromCharCode(b)));
     return btoa(bin);
   };
-  const b64dec = (b64) => {
-    const bin = atob(b64.replace(/\s/g, ''));
-    return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-  };
+  const b64dec = (b64) =>
+    new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
   const bufToB64 = (buf) => {
     const bytes = new Uint8Array(buf);
     let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    }
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     return btoa(bin);
   };
 
@@ -163,18 +168,362 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
       },
     });
     if (!res.ok) {
-      let detail = '';
-      try { detail = (await res.json()).message || ''; } catch {}
-      throw new Error(`${res.status} ${detail}`);
+      let d = '';
+      try { d = (await res.json()).message || ''; } catch {}
+      throw new Error(`${res.status} ${d}`);
     }
     return res.status === 204 ? null : res.json();
   }
 
-  /* ---------- 토큰 ---------- */
-  async function tryToken(t) {
-    token = t;
-    await gh(`/repos/${OWNER}/${REPO}`);      // 접근 가능한지 확인
+  /* ====================================================================
+     보이는 글 ↔ 저장 형식
+     ==================================================================== */
+  const td = new TurndownService({
+    headingStyle: 'atx',
+    bulletListMarker: '-',
+    codeBlockStyle: 'fenced',
+    br: '',
+    emDelimiter: '*',
+  });
+
+  td.addRule('figureImage', {
+    filter: (node) => node.nodeName === 'FIGURE' || node.nodeName === 'IMG',
+    replacement: (_c, node) => {
+      const img = node.nodeName === 'IMG' ? node : node.querySelector('img');
+      if (!img) return '';
+      const alt = (img.getAttribute('alt') || '').replace(/[\[\]]/g, '');
+      const src = (img.getAttribute('data-src') || img.getAttribute('src') || '').split('?')[0];
+      const w = img.getAttribute('data-w');
+      const q = w && Number(w) < 100 ? `?w=${w}` : '';
+      return `\n\n![${alt}](${src}${q})\n\n`;
+    },
+  });
+
+  td.keep((node) => node.nodeName === 'DIV' && node.classList && node.classList.contains('callout'));
+
+  function mdToHtml(md) {
+    const box = document.createElement('div');
+    box.innerHTML = window.marked.parse(md || '', { breaks: true });
+    box.querySelectorAll('img').forEach((img) => wrapImage(img, img.getAttribute('src') || ''));
+    return box.innerHTML;
   }
+
+  const htmlToMd = (html) => td.turndown(html).replace(/\n{3,}/g, '\n\n').trim();
+
+  /* ---------- 편집기 안의 사진 ---------- */
+  function displaySrc(path) {
+    const clean = path.split('?')[0];
+    if (blobUrls.has(clean)) return blobUrls.get(clean);
+    if (/^https?:/.test(clean)) return clean;
+    return RAW + clean;
+  }
+
+  /** <img> 를 크기 조절 손잡이가 달린 덩어리로 감쌉니다. */
+  function wrapImage(img, rawSrc) {
+    const m = /[?&]w=(\d{1,3})/.exec(rawSrc);
+    const w = m ? m[1] : '100';
+    const path = rawSrc.split('?')[0];
+
+    const fig = document.createElement('figure');
+    fig.className = 'ed-fig';
+    fig.setAttribute('contenteditable', 'false');
+    fig.style.width = w + '%';
+
+    img.setAttribute('data-src', path);
+    img.setAttribute('data-w', w);
+    img.src = displaySrc(path);
+    img.removeAttribute('width');
+    img.removeAttribute('height');
+
+    img.replaceWith(fig);
+    fig.appendChild(img);
+
+    const handle = document.createElement('span');
+    handle.className = 'ed-handle';
+    handle.title = '끌어서 크기 조절';
+    fig.appendChild(handle);
+
+    const badge = document.createElement('span');
+    badge.className = 'ed-badge';
+    badge.textContent = w + '%';
+    fig.appendChild(badge);
+
+    return fig;
+  }
+
+  /* ====================================================================
+     도구 모음
+     ==================================================================== */
+  const doc = $('#doc');
+  try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch {}
+
+  function exec(cmd, val) {
+    doc.focus();
+    document.execCommand(cmd, false, val ?? null);
+    syncBlockSel();
+  }
+
+  document.querySelectorAll('[data-cmd]').forEach((b) =>
+    b.addEventListener('mousedown', (e) => { e.preventDefault(); exec(b.dataset.cmd); })
+  );
+
+  $('#blockSel').addEventListener('change', (e) => exec('formatBlock', e.target.value));
+
+  function syncBlockSel() {
+    const sel = window.getSelection();
+    if (!sel || !sel.anchorNode) return;
+    let n = sel.anchorNode;
+    if (n.nodeType !== 1) n = n.parentNode;
+    while (n && n !== doc) {
+      const t = n.nodeName.toLowerCase();
+      if (['h2', 'h3', 'blockquote', 'pre', 'p'].includes(t)) { $('#blockSel').value = t; return; }
+      n = n.parentNode;
+    }
+    $('#blockSel').value = 'p';
+  }
+  doc.addEventListener('keyup', syncBlockSel);
+  doc.addEventListener('mouseup', syncBlockSel);
+
+  $('#btnLink').addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const u = prompt('링크 주소를 입력하세요 (예: https://example.com)');
+    if (u) exec('createLink', u);
+  });
+
+  $('#btnCallout').addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    doc.focus();
+    document.execCommand('insertHTML', false,
+      '<div class="callout callout--warn"><strong>주의.</strong> 내용을 쓰세요.</div><p><br></p>');
+  });
+
+  // 붙여넣기는 글자만 — 다른 사이트 서식이 딸려오지 않도록
+  doc.addEventListener('paste', (e) => {
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); handleFiles(files); return; }
+    e.preventDefault();
+    document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+  });
+
+  /* ---------- 사진 크기 조절 ---------- */
+  doc.addEventListener('pointerdown', (ev) => {
+    const handle = ev.target.closest && ev.target.closest('.ed-handle');
+    if (!handle) return;
+    ev.preventDefault();
+    const fig = handle.closest('.ed-fig');
+    const img = fig.querySelector('img');
+    const badge = fig.querySelector('.ed-badge');
+    const full = fig.parentElement.clientWidth;
+    const startX = ev.clientX;
+    const startW = fig.clientWidth;
+    let pct = Math.round((startW / full) * 100);
+
+    const move = (e) => {
+      pct = Math.min(100, Math.max(20, Math.round(((startW + (e.clientX - startX)) / full) * 100)));
+      fig.style.width = pct + '%';
+      badge.textContent = pct + '%';
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      img.setAttribute('data-w', String(pct));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+
+  /* ====================================================================
+     사진 업로드
+     ==================================================================== */
+  async function uploadImage(file) {
+    const safe = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '');
+    const path = `${UPLOADS}/${Date.now()}-${safe}`;
+    say(`사진 올리는 중... ${file.name}`);
+    await putFile(path, bufToB64(await file.arrayBuffer()), `사진: ${path}`);
+    const u = '/' + path;
+    blobUrls.set(u, URL.createObjectURL(file));
+    return u;
+  }
+
+  async function handleFiles(files) {
+    const imgs = [...files].filter((f) => f.type.startsWith('image/'));
+    if (!imgs.length) return;
+    try {
+      for (const f of imgs) {
+        const path = await uploadImage(f);
+        doc.focus();
+        const alt = f.name.replace(/\.[^.]+$/, '');
+        document.execCommand('insertHTML', false,
+          `<img src="${displaySrc(path)}" alt="${alt}" data-fresh="1"><p><br></p>`);
+        doc.querySelectorAll('img[data-fresh]').forEach((im) => {
+          im.removeAttribute('data-fresh');
+          wrapImage(im, path);
+        });
+      }
+      say('사진을 넣었습니다. 오른쪽 아래 파란 점을 끌면 크기가 바뀝니다.', 'ok');
+    } catch (e) {
+      say('사진 올리기 실패: ' + e.message, 'bad');
+    }
+  }
+
+  $('#btnPick').addEventListener('click', () => $('#filePick').click());
+  $('#filePick').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+
+  const dz = $('#dropzone');
+  ['dragenter', 'dragover'].forEach((t) =>
+    dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.add('is-over'); })
+  );
+  dz.addEventListener('dragleave', (e) => { if (!dz.contains(e.relatedTarget)) dz.classList.remove('is-over'); });
+  dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('is-over'); handleFiles(e.dataTransfer.files); });
+
+  /* ====================================================================
+     frontmatter
+     ==================================================================== */
+  const yq = (s) => JSON.stringify(String(s ?? ''));
+
+  function buildFile(d, body) {
+    const fm = [
+      '---',
+      `title: ${yq(d.title)}`,
+      `description: ${yq(d.description)}`,
+      `pubDate: ${d.pubDate}`,
+      d.tags.length ? `tags: [${d.tags.map(yq).join(', ')}]` : null,
+      d.draft ? 'draft: true' : null,
+      '---',
+      '',
+    ].filter((x) => x !== null).join('\n');
+    return fm + body.trim() + '\n';
+  }
+
+  function parseFile(text) {
+    const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
+    const d = { title: '', description: '', pubDate: '', tags: [], draft: false };
+    let body = text;
+    if (m) {
+      body = text.slice(m[0].length);
+      for (const line of m[1].split(/\r?\n/)) {
+        const kv = /^(\w+):\s*(.*)$/.exec(line);
+        if (!kv) continue;
+        const [, k, raw] = kv;
+        let v = raw.trim();
+        if (k === 'tags') {
+          d.tags = (v.match(/"([^"]*)"|'([^']*)'|([^,\[\]\s][^,\[\]]*)/g) || [])
+            .map((s) => s.replace(/^["']|["']$/g, '').trim()).filter(Boolean);
+        } else if (k === 'draft') d.draft = v === 'true';
+        else {
+          if (/^".*"$/.test(v)) { try { v = JSON.parse(v); } catch {} }
+          else v = v.replace(/^'|'$/g, '');
+          d[k] = v;
+        }
+      }
+    }
+    return { data: d, body };
+  }
+
+  /* ====================================================================
+     목록 / 열기 / 저장
+     ==================================================================== */
+  async function loadList() {
+    const box = $('#list');
+    try {
+      const items = await gh(`/repos/${OWNER}/${REPO}/contents/${POSTS}?ref=${BRANCH}`);
+      const dirs = items.filter((i) => i.type === 'dir');
+      box.innerHTML = dirs.length
+        ? dirs.map((d) => `<button class="list__item" data-slug="${d.name}">${d.name}</button>`).join('')
+        : '<p class="list__empty">아직 글이 없습니다.</p>';
+      box.querySelectorAll('.list__item').forEach((b) => b.addEventListener('click', () => openPost(b.dataset.slug)));
+    } catch (e) {
+      box.innerHTML = `<p class="list__empty">목록을 불러오지 못했습니다: ${e.message}</p>`;
+    }
+  }
+  $('#btnList').addEventListener('click', () => {
+    const box = $('#list');
+    box.hidden = !box.hidden;
+    if (!box.hidden) loadList();
+  });
+
+  async function openPost(slug) {
+    say('불러오는 중...');
+    try {
+      const f = await gh(`/repos/${OWNER}/${REPO}/contents/${POSTS}/${slug}/index.mdx?ref=${BRANCH}`);
+      const { data, body } = parseFile(b64dec(f.content));
+      current = { slug, sha: f.sha };
+      $('#fTitle').value = data.title || '';
+      $('#fDesc').value = data.description || '';
+      $('#fSlug').value = slug;
+      $('#fDate').value = (data.pubDate || '').slice(0, 10);
+      $('#fTags').value = (data.tags || []).join(', ');
+      $('#fDraft').checked = !!data.draft;
+      doc.innerHTML = mdToHtml(body) || '<p><br></p>';
+      $('#list').hidden = true;
+      say('불러왔습니다: ' + slug, 'ok');
+    } catch (e) {
+      say('불러오기 실패: ' + e.message, 'bad');
+    }
+  }
+
+  function newPost() {
+    current = { slug: '', sha: null };
+    $('#fTitle').value = '';
+    $('#fDesc').value = '';
+    $('#fSlug').value = '';
+    $('#fDate').value = new Date().toLocaleDateString('sv-SE');
+    $('#fTags').value = '';
+    $('#fDraft').checked = true;
+    doc.innerHTML = '<p><br></p>';
+    say('');
+  }
+  $('#btnNew').addEventListener('click', newPost);
+
+  async function putFile(path, contentB64, message, sha) {
+    return gh(`/repos/${OWNER}/${REPO}/contents/${path}`, {
+      method: 'PUT',
+      body: JSON.stringify({ message, content: contentB64, branch: BRANCH, ...(sha ? { sha } : {}) }),
+    });
+  }
+
+  $('#btnSave').addEventListener('click', async () => {
+    const title = $('#fTitle').value.trim();
+    const description = $('#fDesc').value.trim();
+    const slug = $('#fSlug').value.trim();
+    const pubDate = $('#fDate').value;
+    const tags = $('#fTags').value.split(',').map((s) => s.trim()).filter(Boolean);
+    const draft = $('#fDraft').checked;
+
+    if (!title) return say('제목을 입력하세요.', 'bad');
+    if (description.length < 10) return say('미리보기 문장을 10자 이상 쓰세요. 검색결과에 그대로 나옵니다.', 'bad');
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return say('주소는 영문 소문자·숫자·하이픈만 됩니다. 예) door-interlock-wiring', 'bad');
+    if (!pubDate) return say('발행일을 고르세요.', 'bad');
+
+    const body = htmlToMd(doc.innerHTML);
+    const path = `${POSTS}/${slug}/index.mdx`;
+    const sha = current.slug === slug ? current.sha : null;
+
+    say('저장 중...');
+    $('#btnSave').disabled = true;
+    try {
+      const res = await putFile(path, b64enc(buildFile({ title, description, pubDate, tags, draft }, body)), `글: ${title}`, sha);
+      current = { slug, sha: res.content.sha };
+      say(draft ? '저장했습니다 (초안 — 사이트에는 안 올라갑니다)' : '저장했습니다. 1~2분 뒤 사이트에 반영됩니다.', 'ok');
+      loadList();
+    } catch (e) {
+      const extra = String(e.message).startsWith('409') ? ' — 다른 곳에서 고친 내용이 있습니다. 글을 다시 불러오세요.' : '';
+      say('저장 실패: ' + e.message + extra, 'bad');
+    } finally {
+      $('#btnSave').disabled = false;
+    }
+  });
+
+  $('#btnSrc').addEventListener('click', () => {
+    const box = $('#srcbox');
+    box.hidden = !box.hidden;
+    if (!box.hidden) box.textContent = htmlToMd(doc.innerHTML);
+  });
+
+  /* ====================================================================
+     토큰
+     ==================================================================== */
+  async function tryToken(t) { token = t; await gh(`/repos/${OWNER}/${REPO}`); }
 
   function showEditor() {
     $('#setup').hidden = true;
@@ -199,314 +548,11 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     }
   });
 
-  /* ---------- frontmatter ---------- */
-  const yq = (s) => JSON.stringify(String(s ?? ''));
-
-  function buildFile(d, body) {
-    const fm = [
-      '---',
-      `title: ${yq(d.title)}`,
-      `description: ${yq(d.description)}`,
-      `pubDate: ${d.pubDate}`,
-      d.updatedDate ? `updatedDate: ${d.updatedDate}` : null,
-      d.tags.length ? `tags: [${d.tags.map(yq).join(', ')}]` : null,
-      d.cover ? `cover: ${yq(d.cover)}` : null,
-      d.coverAlt ? `coverAlt: ${yq(d.coverAlt)}` : null,
-      d.draft ? 'draft: true' : null,
-      '---',
-      '',
-    ].filter((x) => x !== null).join('\n');
-    return fm + body.replace(/\s+$/, '') + '\n';
-  }
-
-  function parseFile(text) {
-    const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
-    const d = { title: '', description: '', pubDate: '', tags: [], draft: false };
-    let body = text;
-    if (m) {
-      body = text.slice(m[0].length);
-      for (const line of m[1].split(/\r?\n/)) {
-        const kv = /^(\w+):\s*(.*)$/.exec(line);
-        if (!kv) continue;
-        const [, k, raw] = kv;
-        let v = raw.trim();
-        if (k === 'tags') {
-          d.tags = (v.match(/"([^"]*)"|'([^']*)'|([^,[\]\s][^,[\]]*)/g) || [])
-            .map((s) => s.replace(/^["']|["']$/g, '').trim())
-            .filter(Boolean);
-        } else if (k === 'draft') {
-          d.draft = v === 'true';
-        } else {
-          if (/^".*"$/.test(v)) { try { v = JSON.parse(v); } catch {} }
-          else v = v.replace(/^'|'$/g, '');
-          d[k] = v;
-        }
-      }
-    }
-    return { data: d, body };
-  }
-
-  /* ---------- 글 목록 ---------- */
-  async function loadList() {
-    const box = $('#list');
-    try {
-      const items = await gh(`/repos/${OWNER}/${REPO}/contents/${POSTS}?ref=${BRANCH}`);
-      const dirs = items.filter((i) => i.type === 'dir');
-      box.innerHTML = dirs.length
-        ? dirs.map((d) => `<button class="list__item" data-slug="${d.name}">${d.name}</button>`).join('')
-        : '<p class="list__empty">아직 글이 없습니다.</p>';
-      box.querySelectorAll('.list__item').forEach((b) =>
-        b.addEventListener('click', () => openPost(b.dataset.slug))
-      );
-    } catch (e) {
-      box.innerHTML = `<p class="list__empty">목록을 불러오지 못했습니다: ${e.message}</p>`;
-    }
-  }
-
-  $('#btnList').addEventListener('click', () => {
-    const box = $('#list');
-    box.hidden = !box.hidden;
-    if (!box.hidden) loadList();
-  });
-
-  async function openPost(slug) {
-    say('불러오는 중...');
-    try {
-      const f = await gh(`/repos/${OWNER}/${REPO}/contents/${POSTS}/${slug}/index.mdx?ref=${BRANCH}`);
-      const { data, body } = parseFile(b64dec(f.content));
-      current = { slug, sha: f.sha };
-      $('#fTitle').value = data.title || '';
-      $('#fDesc').value = data.description || '';
-      $('#fSlug').value = slug;
-      $('#fDate').value = (data.pubDate || '').slice(0, 10);
-      $('#fTags').value = (data.tags || []).join(', ');
-      $('#fDraft').checked = !!data.draft;
-      $('#body').value = body.trim();
-      $('#list').hidden = true;
-      render();
-      say('불러왔습니다: ' + slug, 'ok');
-    } catch (e) {
-      say('불러오기 실패: ' + e.message, 'bad');
-    }
-  }
-
-  function newPost() {
-    current = { slug: '', sha: null };
-    $('#fTitle').value = '';
-    $('#fDesc').value = '';
-    $('#fSlug').value = '';
-    $('#fDate').value = new Date().toLocaleDateString('sv-SE');
-    $('#fTags').value = '';
-    $('#fDraft').checked = true;
-    $('#body').value = '';
-    render();
-    say('');
-  }
-  $('#btnNew').addEventListener('click', newPost);
-
-  /* ---------- 저장 ---------- */
-  async function putFile(path, contentB64, message, sha) {
-    return gh(`/repos/${OWNER}/${REPO}/contents/${path}`, {
-      method: 'PUT',
-      body: JSON.stringify({ message, content: contentB64, branch: BRANCH, ...(sha ? { sha } : {}) }),
-    });
-  }
-
-  $('#btnSave').addEventListener('click', async () => {
-    const title = $('#fTitle').value.trim();
-    const description = $('#fDesc').value.trim();
-    const slug = $('#fSlug').value.trim();
-    const pubDate = $('#fDate').value;
-    const tags = $('#fTags').value.split(',').map((s) => s.trim()).filter(Boolean);
-    const draft = $('#fDraft').checked;
-    const body = $('#body').value;
-
-    if (!title) return say('제목을 입력하세요.', 'bad');
-    if (description.length < 10) return say('미리보기 문장을 10자 이상 쓰세요. 검색결과에 그대로 나옵니다.', 'bad');
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return say('주소는 영문 소문자·숫자·하이픈만 됩니다. 예) door-interlock-wiring', 'bad');
-    if (!pubDate) return say('발행일을 고르세요.', 'bad');
-
-    const path = `${POSTS}/${slug}/index.mdx`;
-    const sha = current.slug === slug ? current.sha : null;
-
-    say('저장 중...');
-    $('#btnSave').disabled = true;
-    try {
-      const text = buildFile({ title, description, pubDate, tags, draft }, body);
-      const res = await putFile(path, b64enc(text), `글: ${title}`, sha);
-      current = { slug, sha: res.content.sha };
-      say(draft ? '저장했습니다 (초안 — 사이트에는 안 올라갑니다)' : '저장했습니다. 1~2분 뒤 사이트에 반영됩니다.', 'ok');
-      loadList();
-    } catch (e) {
-      say('저장 실패: ' + e.message + (String(e.message).startsWith('409') ? ' — 다른 곳에서 고친 내용이 있습니다. 글을 다시 불러오세요.' : ''), 'bad');
-    } finally {
-      $('#btnSave').disabled = false;
-    }
-  });
-
-  /* ---------- 사진 업로드 ---------- */
-  function insertAtCursor(text) {
-    const ta = $('#body');
-    const s = ta.selectionStart, e = ta.selectionEnd;
-    ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
-    ta.selectionStart = ta.selectionEnd = s + text.length;
-    ta.focus();
-    render();
-  }
-
-  async function uploadImage(file) {
-    const safe = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '');
-    const name = `${Date.now()}-${safe}`;
-    const path = `${UPLOADS}/${name}`;
-    say(`사진 올리는 중... ${file.name}`);
-    const buf = await file.arrayBuffer();
-    await putFile(path, bufToB64(buf), `사진: ${name}`);
-    blobUrls.set(`/${path}`, URL.createObjectURL(file));
-    return `/${path}`;
-  }
-
-  async function handleFiles(files) {
-    const imgs = [...files].filter((f) => f.type.startsWith('image/'));
-    if (!imgs.length) return;
-    try {
-      for (const f of imgs) {
-        const src = await uploadImage(f);
-        insertAtCursor(`\n![${f.name.replace(/\.[^.]+$/, '')}](${src})\n`);
-      }
-      say('사진을 넣었습니다. 미리보기에서 모서리를 끌면 크기를 바꿀 수 있습니다.', 'ok');
-    } catch (e) {
-      say('사진 올리기 실패: ' + e.message, 'bad');
-    }
-  }
-
-  $('#btnPick').addEventListener('click', () => $('#filePick').click());
-  $('#filePick').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
-
-  const dz = $('#dropzone');
-  ['dragenter', 'dragover'].forEach((t) =>
-    dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.add('is-over'); })
-  );
-  ['dragleave', 'drop'].forEach((t) =>
-    dz.addEventListener(t, (e) => { e.preventDefault(); if (t === 'dragleave' && dz.contains(e.relatedTarget)) return; dz.classList.remove('is-over'); })
-  );
-  dz.addEventListener('drop', (e) => handleFiles(e.dataTransfer.files));
-  $('#body').addEventListener('paste', (e) => {
-    const files = [...(e.clipboardData?.files || [])];
-    if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); handleFiles(files); }
-  });
-
-  /* ---------- 도구 단추 ---------- */
-  const WRAP = {
-    h2:   { before: '\n## ', after: '\n' },
-    bold: { before: '**', after: '**' },
-    list: { before: '\n- ', after: '' },
-    quote:{ before: '\n> ', after: '\n' },
-    code: { before: '\n```\n', after: '\n```\n' },
-    warn: { before: '\n<div class="callout callout--warn">\n<strong>주의.</strong> ', after: '\n</div>\n' },
-  };
-  document.querySelectorAll('[data-md]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const w = WRAP[b.dataset.md];
-      const ta = $('#body');
-      const s = ta.selectionStart, e = ta.selectionEnd;
-      const sel = ta.value.slice(s, e);
-      ta.value = ta.value.slice(0, s) + w.before + sel + w.after + ta.value.slice(e);
-      ta.selectionStart = s + w.before.length;
-      ta.selectionEnd = s + w.before.length + sel.length;
-      ta.focus();
-      render();
-    })
-  );
-
-  /* ---------- 미리보기 + 크기 조절 ---------- */
-  function previewSrc(src) {
-    const clean = src.split('?')[0];
-    if (blobUrls.has(clean)) return blobUrls.get(clean);
-    if (/^https?:/.test(clean)) return clean;
-    return RAW + clean;               // 저장소에 이미 올라간 사진
-  }
-
-  function render() {
-    const md = $('#body').value;
-    const html = window.marked ? window.marked.parse(md, { breaks: false }) : md;
-    const prev = $('#preview');
-    prev.innerHTML = html;
-
-    prev.querySelectorAll('img').forEach((img, i) => {
-      const raw = img.getAttribute('src') || '';
-      const m = /[?&]w=(\d{1,3})/.exec(raw);
-      const pct = m ? Number(m[1]) : 100;
-
-      const fig = document.createElement('figure');
-      fig.className = 'pv-fig';
-      fig.style.width = pct + '%';
-      fig.dataset.index = String(i);
-      img.replaceWith(fig);
-      img.src = previewSrc(raw);
-      fig.appendChild(img);
-
-      const handle = document.createElement('span');
-      handle.className = 'pv-handle';
-      handle.title = '끌어서 크기 조절';
-      fig.appendChild(handle);
-
-      const badge = document.createElement('span');
-      badge.className = 'pv-badge';
-      badge.textContent = pct + '%';
-      fig.appendChild(badge);
-
-      handle.addEventListener('pointerdown', (ev) => startResize(ev, fig, badge, i));
-    });
-  }
-
-  function startResize(ev, fig, badge, index) {
-    ev.preventDefault();
-    const pane = fig.parentElement;
-    const full = pane.clientWidth;
-    const startX = ev.clientX;
-    const startW = fig.clientWidth;
-    let pct = Math.round((startW / full) * 100);
-
-    const move = (e) => {
-      const w = startW + (e.clientX - startX);
-      pct = Math.min(100, Math.max(20, Math.round((w / full) * 100)));
-      fig.style.width = pct + '%';
-      badge.textContent = pct + '%';
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      writeWidth(index, pct);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  }
-
-  /** 본문 마크다운의 n번째 이미지 주소에 ?w=값 을 써 넣습니다. */
-  function writeWidth(index, pct) {
-    const ta = $('#body');
-    let n = -1;
-    ta.value = ta.value.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (all, alt, src) => {
-      n += 1;
-      if (n !== index) return all;
-      const clean = src.split('?')[0];
-      return pct >= 100 ? `![${alt}](${clean})` : `![${alt}](${clean}?w=${pct})`;
-    });
-    render();
-  }
-
-  $('#body').addEventListener('input', render);
-
-  /* 제목에서 주소 자동 제안은 하지 않습니다 — 한글 제목은 주소로 쓸 수 없기 때문입니다. */
-
-  /* ---------- 시작 ---------- */
   (async () => {
     const saved = localStorage.getItem(KEY);
     if (!saved) { $('#setup').hidden = false; return; }
-    try {
-      await tryToken(saved);
-      showEditor();
-    } catch {
+    try { await tryToken(saved); showEditor(); }
+    catch {
       localStorage.removeItem(KEY);
       $('#setup').hidden = false;
       $('#setupMsg').textContent = '저장된 토큰이 더 이상 유효하지 않습니다. 새로 만들어 주세요.';
@@ -515,7 +561,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
 </script>
 
 <style>
-  .adm { max-width: 1400px; margin-inline: auto; padding: 2rem 20px 4rem; }
+  .adm { max-width: 900px; margin-inline: auto; padding: 2rem 20px 4rem; }
 
   /* 설정 */
   .setup { max-width: 620px; margin-inline: auto; padding-top: 2rem; }
@@ -528,9 +574,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     border: 1px solid var(--line); font-size: .875em;
   }
   .setup__steps a { color: var(--accent); }
-  .setup__steps .note {
-    display: block; margin-top: .25rem; font-size: .8125rem; color: var(--faint); line-height: 1.6;
-  }
+  .setup__steps .note { display: block; margin-top: .25rem; font-size: .8125rem; color: var(--faint); line-height: 1.6; }
   .setup__row { display: flex; gap: .5rem; margin-top: 1rem; }
   .setup__row input {
     flex: 1; padding: .7rem .9rem; border-radius: 8px;
@@ -543,9 +587,9 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     font-size: .8125rem; color: var(--muted); line-height: 1.7;
   }
 
-  /* 편집기 */
+  /* 상단 바 */
   .ed__bar {
-    position: sticky; top: 60px; z-index: 20;
+    position: sticky; top: 60px; z-index: 30;
     display: flex; align-items: center; justify-content: space-between; gap: 1rem;
     padding: .7rem 0; background: var(--bg); border-bottom: 1px solid var(--line);
   }
@@ -570,9 +614,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
   }
   .draft { display: flex; align-items: center; gap: .35rem; font-size: .875rem; color: var(--muted); }
 
-  .ed__list {
-    display: flex; flex-wrap: wrap; gap: .4rem; padding: .9rem 0; border-bottom: 1px solid var(--line);
-  }
+  .ed__list { display: flex; flex-wrap: wrap; gap: .4rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
   .list__item {
     padding: .35rem .75rem; border-radius: 999px; border: 1px solid var(--line);
     background: var(--surface); font-size: .8125rem; cursor: pointer; color: var(--fg);
@@ -580,6 +622,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
   .list__item:hover { border-color: var(--accent); color: var(--accent); }
   .list__empty { font-size: .875rem; color: var(--faint); }
 
+  /* 제목·요약 */
   .ed__meta { padding: 1.2rem 0; display: grid; gap: .6rem; }
   .f {
     width: 100%; padding: .6rem .8rem; border-radius: 8px;
@@ -592,61 +635,69 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
   .ed__row { display: grid; grid-template-columns: 1.2fr .8fr 1.4fr; gap: .6rem; }
   .lab { display: grid; gap: .3rem; font-size: .75rem; color: var(--faint); }
 
+  /* 도구 모음 */
   .ed__tools {
+    position: sticky; top: 117px; z-index: 25;
     display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
-    padding: .6rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    padding: .6rem 0; background: var(--bg);
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
   }
-  .ed__tools button {
+  .tool {
     padding: .35rem .7rem; border-radius: 6px; border: 1px solid var(--line);
-    background: transparent; color: var(--fg); font-size: .8125rem; cursor: pointer;
+    background: transparent; color: var(--fg); font-size: .8125rem; cursor: pointer; line-height: 1.4;
   }
-  .ed__tools button:hover { background: var(--surface); border-color: var(--line-strong); }
-  .sep { width: 1px; height: 18px; background: var(--line); margin-inline: .4rem; }
+  .tool:hover { background: var(--surface); border-color: var(--line-strong); }
+  .tool--sel { padding: .35rem .5rem; }
+  .tool--go { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .sep { width: 1px; height: 18px; background: var(--line); margin-inline: .3rem; }
   .tools__hint { font-size: .75rem; color: var(--faint); margin-left: auto; }
 
-  .ed__panes { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
-  .pane { min-height: 60vh; border: 1px solid var(--line); border-radius: 10px; }
-  .pane--write { position: relative; }
-  .pane--write textarea {
-    width: 100%; height: 100%; min-height: 60vh; padding: 1.1rem 1.2rem; resize: vertical;
-    border: 0; border-radius: 10px; background: transparent; color: var(--fg);
-    font-family: var(--mono); font-size: .9375rem; line-height: 1.8;
+  /* 쓰는 곳 */
+  .ed__wrap { position: relative; margin-top: 1.2rem; }
+  .paper {
+    min-height: 58vh; padding: 2rem 2.2rem;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
   }
-  .pane--write textarea:focus { outline: none; }
-  .pane--write.is-over .drop { display: grid; }
+  .paper:focus { outline: none; border-color: var(--accent); }
+
+  .ed__wrap.is-over .drop { display: grid; }
   .drop {
-    display: none; position: absolute; inset: 0; place-items: center;
-    border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+    display: none; position: absolute; inset: 0; place-items: center; border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--bg));
     border: 2px dashed var(--accent); color: var(--accent); font-weight: 600; pointer-events: none;
   }
-  .pane--prev { padding: 1.1rem 1.2rem; overflow: auto; background: var(--surface); }
 
-  /* 미리보기 안의 사진 — 끌어서 크기 조절 */
-  .pane--prev :global(.pv-fig) {
-    position: relative; margin: 1.2rem auto; max-width: 100%;
-  }
-  .pane--prev :global(.pv-fig img) {
+  /* 편집기 안의 사진 */
+  .paper :global(.ed-fig) { position: relative; margin: 1.4rem auto; max-width: 100%; }
+  .paper :global(.ed-fig img) {
     width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--line);
   }
-  .pane--prev :global(.pv-handle) {
-    position: absolute; right: -7px; bottom: -7px; width: 16px; height: 16px;
-    border-radius: 4px; background: var(--accent); border: 2px solid var(--bg);
+  .paper :global(.ed-handle) {
+    position: absolute; right: -8px; bottom: -8px; width: 18px; height: 18px;
+    border-radius: 5px; background: var(--accent); border: 2px solid var(--bg);
     cursor: ew-resize; touch-action: none;
   }
-  .pane--prev :global(.pv-badge) {
-    position: absolute; left: 8px; bottom: 8px;
-    padding: .1rem .4rem; border-radius: 4px;
+  .paper :global(.ed-badge) {
+    position: absolute; left: 8px; bottom: 8px; padding: .1rem .4rem; border-radius: 4px;
     background: rgba(0,0,0,.6); color: #fff; font-size: .6875rem;
   }
 
   .ed__foot { margin-top: 1rem; font-size: .8125rem; color: var(--faint); }
   .ed__foot a { color: var(--accent); }
+  .linklike {
+    background: none; border: 0; padding: 0; color: var(--accent);
+    font: inherit; cursor: pointer; text-decoration: underline;
+  }
+  .srcbox {
+    margin-top: .8rem; padding: 1rem; border-radius: 8px; overflow: auto;
+    background: var(--code-bg); border: 1px solid var(--line);
+    font-family: var(--mono); font-size: .8125rem; white-space: pre-wrap;
+  }
 
   @media (max-width: 900px) {
     .ed__row { grid-template-columns: 1fr; }
-    .ed__panes { grid-template-columns: 1fr; }
-    .pane { min-height: 40vh; }
-    .pane--write textarea { min-height: 40vh; }
     .tools__hint { display: none; }
+    .paper { padding: 1.2rem 1.1rem; min-height: 50vh; }
+    .ed__tools { top: 56px; }
   }
 </style>

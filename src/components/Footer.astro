@@ -1,5 +1,5 @@
 ---
-import { SITE_TITLE, AUTHOR, url } from '../consts';
+import { SITE_TITLE, AUTHOR, ORG_NAME, url } from '../consts';
 const year = new Date().getFullYear();
 ---
 
@@ -14,7 +14,7 @@ const year = new Date().getFullYear();
       <a href={url('/rss.xml')}>RSS</a>
       {AUTHOR.github && <a href={AUTHOR.github} rel="me noopener" target="_blank">GitHub</a>}
     </nav>
-    <p class="ft__copy">© {year} {AUTHOR.name}</p>
+    <p class="ft__copy">© {year} {ORG_NAME}</p>
   </div>
 </footer>
 

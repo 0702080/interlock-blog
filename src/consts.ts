@@ -26,6 +26,9 @@ export const SITE_TITLE = '인터락 노트';
 export const SITE_DESCRIPTION =
   '도어 인터락, 안전 인터락 회로, ESP32 기반 인터락 컨트롤러 — 현장에서 직접 만들고 시험한 기록.';
 
+/** 바닥글 저작권 표기에 쓰는 이름 (사업체 이름) */
+export const ORG_NAME = 'GK 인터락';
+
 export const AUTHOR = {
   name: '김강국',
   /** 글쓴이 소개 — 구글 E-E-A-T 평가에 직접 쓰입니다. 실제 경력으로 채우세요. */

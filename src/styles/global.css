@@ -92,6 +92,20 @@ h1, h2, h3, h4 { line-height: 1.4; letter-spacing: -.03em; font-weight: 700; }
 }
 .skip:focus { left: 0; }
 
+/* ---------------------------------------------------------------------------
+   끌어 옮기는 동안 커서를 따라다니는 카드.
+   body 에 붙으므로 전역 스타일로 둡니다.
+   --------------------------------------------------------------------------- */
+.tile-ghost {
+  position: fixed; z-index: 2000; margin: 0; pointer-events: none;
+  border: 1px solid var(--accent); border-radius: 14px; overflow: hidden;
+  background: var(--bg);
+  box-shadow: 0 22px 48px -16px rgba(0, 0, 0, .45);
+  will-change: transform;
+}
+:root[data-theme="dark"] .tile-ghost { box-shadow: 0 22px 48px -14px rgba(0, 0, 0, .8); }
+body.is-grabbing, body.is-grabbing * { cursor: grabbing !important; }
+
 /* ===========================================================================
    본문 (마크다운이 렌더링되는 영역)
    =========================================================================== */

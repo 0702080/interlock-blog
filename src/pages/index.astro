@@ -94,13 +94,33 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
     }
 
     /* ---------- 끌어서 옮기기 (버튼 없이 바로) ---------- */
-    let start = null, dragging = false, draggedAt = 0;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let start = null, dragging = false, draggedAt = 0, ghost = null, grab = null, from = null;
 
     // 끌고 난 직후의 클릭만 막습니다.
     // (한 번만 듣는 방식으로 하면 그 차단이 다음 클릭까지 남아 글이 안 열립니다)
     list.addEventListener('click', (ev) => {
       if (Date.now() - draggedAt < 300) { ev.preventDefault(); ev.stopPropagation(); }
     }, true);
+
+    /** 자리가 바뀔 때 다른 타일이 미끄러지듯 움직이게 합니다 (FLIP) */
+    function withSlide(run) {
+      if (!smooth) { run(); return; }
+      const tiles = [...list.querySelectorAll('.tile')];
+      const before = new Map(tiles.map((t) => [t, t.getBoundingClientRect()]));
+      run();
+      for (const t of tiles) {
+        const a = before.get(t), b = t.getBoundingClientRect();
+        const dx = a.left - b.left, dy = a.top - b.top;
+        if (!dx && !dy) continue;
+        t.style.transition = 'none';
+        t.style.transform = `translate(${dx}px, ${dy}px)`;
+        requestAnimationFrame(() => {
+          t.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+          t.style.transform = '';
+        });
+      }
+    }
 
     list.addEventListener('pointerdown', (ev) => {
       // 휴대폰에서는 화면을 쓸어 내려야 하므로 손가락 조작은 제외합니다
@@ -112,28 +132,73 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
 
     window.addEventListener('pointermove', (ev) => {
       if (!start) return;
+
       if (!dragging) {
         // 살짝 움직인 정도는 클릭으로 봅니다 — 글이 정상적으로 열려야 하니까
         if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 8) return;
         dragging = true;
-        start.tile.classList.add('is-moving');
+
+        const tile = start.tile;
+        from = tile.getBoundingClientRect();
+        grab = { x: start.x - from.left, y: start.y - from.top };
+
+        // 커서를 따라다닐 복사본
+        ghost = tile.cloneNode(true);
+        ghost.classList.add('tile-ghost');
+        ghost.style.width = from.width + 'px';
+        ghost.style.height = from.height + 'px';
+        ghost.style.left = from.left + 'px';
+        ghost.style.top = from.top + 'px';
+        document.body.appendChild(ghost);
+
+        tile.classList.add('is-source');      // 원래 자리는 점선 빈칸으로
         list.classList.add('is-dragging');
+        document.body.classList.add('is-grabbing');
       }
+
+      ghost.style.transform =
+        `translate(${ev.clientX - start.x}px, ${ev.clientY - start.y}px) scale(1.03) rotate(1deg)`;
+
+      // 화면 끝에 닿으면 따라서 스크롤
+      const edge = 90;
+      if (ev.clientY < edge) window.scrollBy(0, -12);
+      else if (ev.clientY > window.innerHeight - edge) window.scrollBy(0, 12);
+
       const el = document.elementFromPoint(ev.clientX, ev.clientY);
       const over = el && el.closest ? el.closest('.tile') : null;
-      if (!over || over === start.tile) return;
+      if (!over || over === start.tile || over.classList.contains('tile-ghost')) return;
       const r = over.getBoundingClientRect();
-      over.parentNode.insertBefore(start.tile, ev.clientX > r.left + r.width / 2 ? over.nextSibling : over);
+      const after = ev.clientX > r.left + r.width / 2;
+      const ref = after ? over.nextSibling : over;
+      if (ref === start.tile) return;
+      withSlide(() => over.parentNode.insertBefore(start.tile, ref));
     });
 
     window.addEventListener('pointerup', () => {
       if (!start) return;
       const tile = start.tile;
       start = null;
-      if (!dragging) return;              // 그냥 클릭 — 글이 열리도록 둡니다
+      if (!dragging) return;              // 그냥 클릭 — 글이 정상적으로 열리도록 둡니다
       dragging = false;
-      tile.classList.remove('is-moving');
-      list.classList.remove('is-dragging');
+
+      // 복사본을 놓일 자리로 미끄러뜨린 뒤 치웁니다
+      const to = tile.getBoundingClientRect();
+      const done = () => {
+        ghost && ghost.remove();
+        ghost = null;
+        tile.classList.remove('is-source');
+        list.classList.remove('is-dragging');
+        document.body.classList.remove('is-grabbing');
+      };
+      if (smooth && ghost) {
+        ghost.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s';
+        ghost.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(1)`;
+        ghost.style.boxShadow = 'none';
+        setTimeout(done, 210);
+      } else {
+        done();
+      }
+
       draggedAt = Date.now();
       scheduleSave();
     });
@@ -241,9 +306,16 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   :root[data-theme="dark"] .ob__msg.is-ok { color: #3fb950; }
   :root[data-theme="dark"] .ob__msg.is-bad { color: #ff7b72; }
 
+  /* 끌어 옮기는 동안의 모습 */
   .list.is-dragging { user-select: none; }
-  .list.is-dragging :global(.tile) { cursor: grabbing; }
-  .list.is-dragging :global(.tile.is-moving) { opacity: .4; }
+
+  /* 원래 있던 자리 — 점선 빈칸 */
+  .list :global(.tile.is-source) {
+    background: var(--surface);
+    border-style: dashed;
+    border-color: var(--accent);
+  }
+  .list :global(.tile.is-source) > * { visibility: hidden; }
 
   /* 타일 격자 */
   .list {

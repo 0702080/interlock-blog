@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import { getSortedPosts } from '../lib/posts';
 import Base from '../layouts/Base.astro';
 import PostCard from '../components/PostCard.astro';
-import { SITE_TITLE, SITE_DESCRIPTION, AUTHOR, url } from '../consts';
+import { SITE_TITLE, SITE_DESCRIPTION, AUTHOR, GITHUB, url } from '../consts';
 
 const posts = await getSortedPosts();
 
@@ -30,7 +30,15 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     )}
   </section>
 
-  <section class="wrap wrap--wide list">
+  {/* 글쓰기 토큰이 있는 본인에게만 보입니다. 방문자에게는 숨겨집니다. */}
+  <div class="wrap wrap--wide order-bar" id="orderBar" hidden>
+    <button class="ob__btn" id="obStart">순서 바꾸기</button>
+    <button class="ob__btn ob__btn--go" id="obSave" hidden>순서 저장</button>
+    <button class="ob__btn" id="obCancel" hidden>취소</button>
+    <span class="ob__msg" id="obMsg"></span>
+  </div>
+
+  <section class="wrap wrap--wide list" id="list">
     <h2 class="sr-only">글 목록</h2>
     {posts.length === 0 ? (
       <p class="empty">
@@ -41,6 +49,149 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     )}
   </section>
 </Base>
+
+<script
+  is:inline
+  define:vars={{ OWNER: GITHUB.owner, REPO: GITHUB.repo, BRANCH: GITHUB.branch }}
+>
+  /* 홈에서 타일을 끌어 순서를 바꾸고 저장합니다.
+     글쓰기 화면(/admin)에서 연결해 둔 토큰이 있을 때만 동작하며,
+     토큰이 없으면 아무것도 하지 않고 끝납니다. */
+  (() => {
+    const token = (() => { try { return localStorage.getItem('interlock-admin-token'); } catch { return null; } })();
+    if (!token) return;
+
+    const API = 'https://api.github.com';
+    const POSTS = 'src/content/posts';
+    const $ = (s) => document.querySelector(s);
+    const bar = $('#orderBar'), list = $('#list'), msg = $('#obMsg');
+    bar.hidden = false;
+
+    let original = null, drag = null;
+    const slugs = () => [...list.querySelectorAll('.tile')].map((t) => t.dataset.slug);
+    const say = (t, k) => { msg.textContent = t || ''; msg.className = 'ob__msg' + (k ? ' is-' + k : ''); };
+
+    async function gh(path, opts = {}) {
+      const res = await fetch(API + path, {
+        ...opts,
+        headers: {
+          Authorization: 'Bearer ' + token,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(opts.headers || {}),
+        },
+      });
+      if (!res.ok) {
+        let d = ''; try { d = (await res.json()).message || ''; } catch {}
+        throw new Error(`${res.status} ${d}`);
+      }
+      return res.json();
+    }
+
+    /* ---- 끌어서 옮기기 ---- */
+    function onDown(ev) {
+      const tile = ev.target.closest('.tile');
+      if (!tile || !list.classList.contains('is-reorder')) return;
+      ev.preventDefault();
+      drag = tile;
+      tile.classList.add('is-moving');
+    }
+    function onMove(ev) {
+      if (!drag) return;
+      const el = document.elementFromPoint(ev.clientX, ev.clientY);
+      const over = el && el.closest ? el.closest('.tile') : null;
+      if (!over || over === drag) return;
+      const r = over.getBoundingClientRect();
+      const after = ev.clientX > r.left + r.width / 2;
+      over.parentNode.insertBefore(drag, after ? over.nextSibling : over);
+    }
+    function onUp() {
+      if (!drag) return;
+      drag.classList.remove('is-moving');
+      drag = null;
+      say('순서를 바꿨습니다. 저장을 눌러야 반영됩니다.');
+    }
+    list.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+
+    /* ---- 모드 전환 ---- */
+    $('#obStart').addEventListener('click', () => {
+      original = slugs();
+      list.classList.add('is-reorder');
+      $('#obStart').hidden = true;
+      $('#obSave').hidden = false;
+      $('#obCancel').hidden = false;
+      say('타일을 끌어서 옮기세요.');
+    });
+
+    function stop() {
+      list.classList.remove('is-reorder');
+      $('#obStart').hidden = false;
+      $('#obSave').hidden = true;
+      $('#obCancel').hidden = true;
+    }
+
+    $('#obCancel').addEventListener('click', () => {
+      // 원래 순서로 되돌립니다
+      const map = new Map([...list.querySelectorAll('.tile')].map((t) => [t.dataset.slug, t]));
+      original.forEach((s) => { const t = map.get(s); if (t) list.appendChild(t); });
+      stop();
+      say('');
+    });
+
+    /* ---- 저장: 한 번의 커밋으로 모든 글의 order 를 고칩니다 ---- */
+    function setOrder(text, n) {
+      const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+      if (!m) return text;
+      let fm = m[1];
+      fm = /^order:.*$/m.test(fm) ? fm.replace(/^order:.*$/m, `order: ${n}`) : `${fm}\norder: ${n}`;
+      return text.slice(0, m.index) + `---\n${fm}\n---` + text.slice(m.index + m[0].length);
+    }
+
+    $('#obSave').addEventListener('click', async () => {
+      const wanted = slugs();
+      $('#obSave').disabled = true;
+      say('저장 중...');
+      try {
+        const dec = (b64) =>
+          new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
+
+        // 1) 각 글을 읽어 order 를 새로 씁니다
+        const files = [];
+        for (let i = 0; i < wanted.length; i++) {
+          const path = `${POSTS}/${wanted[i]}/index.mdx`;
+          const f = await gh(`/repos/${OWNER}/${REPO}/contents/${path}?ref=${BRANCH}`);
+          files.push({ path, mode: '100644', type: 'blob', content: setOrder(dec(f.content), i + 1) });
+        }
+
+        // 2) 커밋 하나로 묶어 올립니다 (글마다 따로 올리면 배포가 그 수만큼 돕니다)
+        const ref = await gh(`/repos/${OWNER}/${REPO}/git/ref/heads/${BRANCH}`);
+        const baseSha = ref.object.sha;
+        const baseCommit = await gh(`/repos/${OWNER}/${REPO}/git/commits/${baseSha}`);
+        const tree = await gh(`/repos/${OWNER}/${REPO}/git/trees`, {
+          method: 'POST',
+          body: JSON.stringify({ base_tree: baseCommit.tree.sha, tree: files }),
+        });
+        const commit = await gh(`/repos/${OWNER}/${REPO}/git/commits`, {
+          method: 'POST',
+          body: JSON.stringify({ message: '글 순서 변경', tree: tree.sha, parents: [baseSha] }),
+        });
+        await gh(`/repos/${OWNER}/${REPO}/git/refs/heads/${BRANCH}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ sha: commit.sha }),
+        });
+
+        stop();
+        say('저장했습니다. 1~2분 뒤 반영됩니다.', 'ok');
+      } catch (e) {
+        say('저장 실패: ' + e.message, 'bad');
+      } finally {
+        $('#obSave').disabled = false;
+      }
+    });
+  })();
+</script>
 
 <style>
   .hero { padding-block: 4rem 2.5rem; border-bottom: 1px solid var(--line); max-width: 760px; }
@@ -64,6 +215,27 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
   }
   @media (min-width: 720px)  { .list { grid-template-columns: repeat(2, 1fr); } }
   @media (min-width: 1080px) { .list { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 1400px) { .list { grid-template-columns: repeat(4, 1fr); } }
+  /* 순서 바꾸기 (본인만) */
+  .order-bar { display: flex; align-items: center; gap: .5rem; padding-top: 1.5rem; }
+  .ob__btn {
+    padding: .4rem .9rem; border-radius: 8px; border: 1px solid var(--line-strong);
+    background: transparent; color: var(--fg); font-size: .8125rem; cursor: pointer;
+  }
+  .ob__btn:hover { background: var(--surface); }
+  .ob__btn--go { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
+  .ob__btn:disabled { opacity: .5; cursor: default; }
+  .ob__msg { font-size: .8125rem; color: var(--faint); }
+  .ob__msg.is-ok { color: #1a7f37; }
+  .ob__msg.is-bad { color: #cf222e; }
+  :root[data-theme="dark"] .ob__msg.is-ok { color: #3fb950; }
+  :root[data-theme="dark"] .ob__msg.is-bad { color: #ff7b72; }
+
+  .list.is-reorder { user-select: none; }
+  .list.is-reorder :global(.tile) { cursor: grab; outline: 1px dashed var(--line-strong); }
+  .list.is-reorder :global(.tile__link) { pointer-events: none; }
+  .list.is-reorder :global(.tile.is-moving) { opacity: .4; cursor: grabbing; }
+
   .empty { color: var(--muted); }
   .empty code {
     padding: .15em .4em; border-radius: 4px;

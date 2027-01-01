@@ -15,7 +15,7 @@ const fmt = (x: Date) =>
   x.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
 ---
 
-<article class="tile">
+<article class="tile" data-slug={post.id}>
   <a class="tile__link" href={href} aria-label={d.title}>
     <div class="tile__thumb">
       {cover ? (

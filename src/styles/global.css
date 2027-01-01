@@ -23,7 +23,7 @@
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --wrap: 760px;        /* 글 읽는 칸 — 한 줄이 너무 길면 읽기 힘듭니다 */
-  --wrap-wide: 1180px;  /* 목록·타일 — 화면을 넓게 씁니다 */
+  --wrap-wide: 1340px;  /* 목록·타일 — 화면을 넓게 씁니다 */
 }
 
 :root[data-theme="dark"] {

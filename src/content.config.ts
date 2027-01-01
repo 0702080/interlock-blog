@@ -34,6 +34,9 @@ const posts = defineCollection({
       /** 유튜브 영상 ID (watch?v= 뒤의 11자). 넣으면 VideoObject 구조화 데이터가 붙습니다. */
       youtube: z.string().optional(),
 
+      /** 직접 정한 목록 순서. 홈에서 타일을 끌어 옮기면 기록됩니다. 작을수록 앞. */
+      order: z.number().optional(),
+
       /** 줄간격 — 글쓰기 화면에서 고릅니다. */
       spacing: z.enum(['narrow', 'normal', 'wide']).default('normal'),
 

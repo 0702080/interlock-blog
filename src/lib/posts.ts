@@ -20,8 +20,16 @@ export function coverSrc(p: Post): string | undefined {
   return m?.[1];
 }
 
-/** 초안을 뺀 전체 글을 최신순으로 */
+/**
+ * 초안을 뺀 전체 글.
+ * 직접 정한 순서(order)가 있으면 그게 우선, 없으면 마지막으로 손댄 날 최신순.
+ */
 export async function getSortedPosts(): Promise<Post[]> {
   const posts = await getCollection('posts', ({ data }) => !data.draft);
-  return posts.sort((a, b) => lastTouched(b).valueOf() - lastTouched(a).valueOf());
+  return posts.sort((a, b) => {
+    const oa = a.data.order ?? Number.MAX_SAFE_INTEGER;
+    const ob = b.data.order ?? Number.MAX_SAFE_INTEGER;
+    if (oa !== ob) return oa - ob;
+    return lastTouched(b).valueOf() - lastTouched(a).valueOf();
+  });
 }

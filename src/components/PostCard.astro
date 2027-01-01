@@ -2,13 +2,14 @@
 import { Image } from 'astro:assets';
 import { url } from '../consts';
 import { resolveUpload } from '../lib/images';
+import { coverSrc } from '../lib/posts';
 import type { CollectionEntry } from 'astro:content';
 
 interface Props { post: CollectionEntry<'posts'> }
 const { post } = Astro.props;
 const d = post.data;
 const href = url(`/posts/${post.id}`);
-const cover = resolveUpload(d.cover);
+const cover = resolveUpload(coverSrc(post));
 
 const fmt = (x: Date) =>
   x.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });

@@ -6,6 +6,7 @@ import Base from './Base.astro';
 import Toc from '../components/Toc.astro';
 import { AUTHOR, url, absoluteUrl } from '../consts';
 import { resolveUpload } from '../lib/images';
+import { coverSrc } from '../lib/posts';
 
 interface Props {
   post: CollectionEntry<'posts'>;
@@ -22,8 +23,11 @@ const fmt = (x: Date) =>
   x.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
 
 // OG 이미지: 대표 이미지가 있으면 그걸, 없으면 기본 이미지
+// 본문 맨 위 큰 사진은 직접 지정했을 때만 (본문 첫 사진과 겹치지 않도록)
 const cover = resolveUpload(d.cover);
-const ogImage = cover ? new URL(cover.src, absoluteUrl('/')).href : undefined;
+// 공유 카드 이미지는 본문 첫 사진까지 활용
+const shareImg = resolveUpload(coverSrc(post));
+const ogImage = shareImg ? new URL(shareImg.src, absoluteUrl('/')).href : undefined;
 
 const breadcrumbs: [string, string][] = [
   ['전체 글', '/'],

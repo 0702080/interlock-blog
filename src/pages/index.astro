@@ -285,9 +285,8 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
 
   /* 목록 머리말 — 제목 줄 / 태그 줄, 둘 다 왼쪽 끝을 맞춥니다 */
   .bar { padding-block: 1.25rem .25rem; border-top: 1px solid var(--line); }
-  .bar__row {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
-  }
+  /* 제목 바로 옆에 '전체 태그' 링크를 붙입니다 */
+  .bar__row { display: flex; align-items: baseline; gap: .9rem; }
   .bar__ttl { font-size: 1.0625rem; font-weight: 700; letter-spacing: -.02em; }
   .bar__count { margin-left: .2rem; font-size: .8125rem; font-weight: 400; color: var(--faint); }
   .bar__more { font-size: .8125rem; color: var(--accent); white-space: nowrap; }

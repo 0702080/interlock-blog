@@ -22,7 +22,8 @@
           system-ui, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --wrap: 760px;
+  --wrap: 760px;        /* 글 읽는 칸 — 한 줄이 너무 길면 읽기 힘듭니다 */
+  --wrap-wide: 1180px;  /* 목록·타일 — 화면을 넓게 씁니다 */
 }
 
 :root[data-theme="dark"] {
@@ -83,6 +84,7 @@ h1, h2, h3, h4 { line-height: 1.4; letter-spacing: -.03em; font-weight: 700; }
 }
 
 .wrap { width: 100%; max-width: var(--wrap); margin-inline: auto; padding-inline: 20px; }
+.wrap--wide { max-width: var(--wrap-wide); }
 
 .skip {
   position: absolute; left: -9999px; top: 0; z-index: 100;

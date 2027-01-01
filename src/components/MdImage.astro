@@ -22,6 +22,10 @@ const { src, alt = '', title } = Astro.props;
 const resolved = resolveUpload(src);
 const pct = widthFromSrc(src);
 const plainSrc = typeof src === 'string' ? src.split('?')[0] : undefined;
+
+// alt 는 접근성·검색용으로 항상 넣되, 캡션은 설명처럼 보일 때만 띄웁니다.
+// (사진을 올리면 alt 에 파일명 "10" 같은 값이 들어가는데, 그게 캡션으로 보이면 지저분합니다)
+const caption = title ?? (alt.length >= 4 && !/^[\d\s.\-_]+$/.test(alt) ? alt : undefined);
 ---
 
 {resolved ? (
@@ -36,7 +40,7 @@ const plainSrc = typeof src === 'string' ? src.split('?')[0] : undefined;
       loading="lazy"
       decoding="async"
     />
-    {(title || alt) && <figcaption>{title ?? alt}</figcaption>}
+    {caption && <figcaption>{caption}</figcaption>}
   </figure>
 ) : (
   /* 업로드 폴더 밖이거나 외부 주소 — 최적화 없이 그대로 */

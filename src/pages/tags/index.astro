@@ -16,7 +16,7 @@ const tags = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeComp
   path="/tags"
   breadcrumbs={[['전체 글', '/'], ['태그', '/tags']]}
 >
-  <section class="wrap page">
+  <section class="wrap wrap--wide page">
     <h1 class="page__ttl">태그</h1>
     <p class="page__sub">주제 {tags.length}개 · 글 {posts.length}편</p>
 

@@ -14,7 +14,7 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
 ---
 
 <Base title={SITE_TITLE} description={SITE_DESCRIPTION} path="/">
-  <section class="wrap hero">
+  <section class="wrap wrap--wide hero">
     <h1 class="hero__ttl">{SITE_TITLE}</h1>
     <p class="hero__sub">{SITE_DESCRIPTION}</p>
     <p class="hero__by">{AUTHOR.bio}</p>
@@ -30,7 +30,7 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     )}
   </section>
 
-  <section class="wrap list">
+  <section class="wrap wrap--wide list">
     <h2 class="sr-only">글 목록</h2>
     {posts.length === 0 ? (
       <p class="empty">
@@ -43,7 +43,7 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
 </Base>
 
 <style>
-  .hero { padding-block: 4rem 2.5rem; border-bottom: 1px solid var(--line); }
+  .hero { padding-block: 4rem 2.5rem; border-bottom: 1px solid var(--line); max-width: 760px; }
   .hero__ttl { font-size: clamp(1.875rem, 5vw, 2.5rem); font-weight: 800; letter-spacing: -.04em; }
   .hero__sub { margin-top: .9rem; font-size: 1.0625rem; color: var(--muted); line-height: 1.8; }
   .hero__by { margin-top: .6rem; font-size: .9375rem; color: var(--faint); line-height: 1.75; }
@@ -57,7 +57,13 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
   .hero__tags a:hover { color: var(--accent); border-color: var(--accent); }
   .hero__tags span { font-size: .75rem; color: var(--faint); }
 
-  .list { padding-block: 2.5rem; }
+  .list {
+    padding-block: 2.5rem;
+    display: grid; gap: 1.4rem;
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 720px)  { .list { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1080px) { .list { grid-template-columns: repeat(3, 1fr); } }
   .empty { color: var(--muted); }
   .empty code {
     padding: .15em .4em; border-radius: 4px;

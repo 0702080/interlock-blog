@@ -15,7 +15,11 @@ export default defineConfig({
     // sitemap.xml 자동 생성 → Search Console 에 제출할 파일
     sitemap({
       // 글쓰기 화면은 검색 색인 대상이 아닙니다
-      filter: (page) => !page.includes('/404') && !page.includes('/admin'),
+      // 이미지 사이트맵은 따로 내보내므로 일반 사이트맵에서는 뺍니다
+      filter: (page) =>
+        !page.includes('/404') &&
+        !page.includes('/admin') &&
+        !page.includes('/image-sitemap'),
       changefreq: 'weekly',
       lastmod: new Date(),
     }),

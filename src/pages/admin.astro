@@ -268,7 +268,34 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     badge.textContent = w + '%';
     fig.appendChild(badge);
 
+    // 사진 설명 — 그대로 alt 와 캡션이 됩니다. 비어 있으면 빨간 테두리로 알려줍니다.
+    const cap = document.createElement('figcaption');
+    cap.className = 'ed-cap';
+    cap.setAttribute('contenteditable', 'true');
+    cap.textContent = img.getAttribute('alt') || '';
+    cap.addEventListener('input', () => {
+      img.setAttribute('alt', cap.textContent.trim());
+      cap.classList.toggle('is-empty', !cap.textContent.trim());
+    });
+    cap.classList.toggle('is-empty', !cap.textContent.trim());
+    fig.appendChild(cap);
+
     return fig;
+  }
+
+  /** 저장·미리보기 전에 설명 칸의 글자를 alt 로 옮겨 둡니다. */
+  function syncCaptions() {
+    document.querySelectorAll('#doc .ed-fig').forEach((fig) => {
+      const img = fig.querySelector('img');
+      const cap = fig.querySelector('.ed-cap');
+      if (img && cap) img.setAttribute('alt', cap.textContent.trim());
+    });
+  }
+
+  /** 설명이 빈 사진이 몇 장인지 (저장할 때 알려주려고) */
+  function missingAltCount() {
+    return [...document.querySelectorAll('#doc .ed-fig img')]
+      .filter((im) => !(im.getAttribute('alt') || '').trim()).length;
   }
 
   /* ====================================================================
@@ -430,9 +457,27 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
   /* ====================================================================
      사진 업로드
      ==================================================================== */
-  async function uploadImage(file) {
-    const safe = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '');
-    const path = `${UPLOADS}/${Date.now()}-${safe}`;
+  /** 따옴표가 든 설명이 insertHTML 로 들어갈 때 속성을 깨뜨리지 않도록 */
+  const esc = (t) =>
+    String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+             .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  /** 설명 문구를 파일 이름으로 쓸 수 있게 다듬습니다. 한글은 그대로 둡니다(구글이 읽습니다). */
+  function slugify(text, fallback) {
+    const base = String(text || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60);
+    return base || fallback;
+  }
+
+  async function uploadImage(file, desc) {
+    const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.jpg'])[0].toLowerCase();
+    const stem = slugify(desc, slugify(file.name.replace(/\.[^.]+$/, ''), 'photo'));
+    // 파일 이름도 이미지 검색 순위에 들어갑니다 → 1759…-10.jpg 대신 방화문-받이-배선-xxxx.jpg
+    const path = `${UPLOADS}/${stem}-${Date.now().toString(36)}${ext}`;
     say(`사진 올리는 중... ${file.name}`);
     await putFile(path, bufToB64(await file.arrayBuffer()), `사진: ${path}`);
     const u = '/' + path;
@@ -445,11 +490,19 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     if (!imgs.length) return;
     try {
       for (const f of imgs) {
-        const path = await uploadImage(f);
+        // 사진 설명이 이미지 검색의 거의 전부입니다. 올리기 전에 한 번 물어봅니다.
+        const desc = (window.prompt(
+          '사진 설명을 적어 주세요.\n\n' +
+          '구글 이미지 검색에 이 문구로 걸립니다. 보이는 것을 그대로 쓰세요.\n' +
+          '예) 방화문에 설치한 무선 인터락 받이 배선 모습\n\n' +
+          '(비워 두면 검색에 거의 안 잡힙니다)',
+          ''
+        ) || '').trim();
+        const path = await uploadImage(f, desc);
         doc.focus();
-        const alt = f.name.replace(/\.[^.]+$/, '');
+        const alt = desc || f.name.replace(/\.[^.]+$/, '');
         document.execCommand('insertHTML', false,
-          `<img src="${displaySrc(path)}" alt="${alt}" data-fresh="1"><p><br></p>`);
+          `<img src="${displaySrc(path)}" alt="${esc(alt)}" data-fresh="1"><p><br></p>`);
         doc.querySelectorAll('img[data-fresh]').forEach((im) => {
           im.removeAttribute('data-fresh');
           wrapImage(im, path);
@@ -649,6 +702,17 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return bad($('#fSlug'), '주소는 영문 소문자·숫자·하이픈만 됩니다. 한글·공백·대문자는 쓸 수 없습니다.');
     if (!pubDate) return bad($('#fDate'), '발행일을 고르세요.');
 
+    syncCaptions();
+
+    // 설명 없는 사진은 이미지 검색에 거의 안 잡힙니다. 막지는 않고 한 번만 확인받습니다.
+    const noAlt = missingAltCount();
+    if (noAlt && !window.confirm(
+      `설명이 비어 있는 사진이 ${noAlt}장 있습니다.\n\n` +
+      '이대로 두면 구글 이미지 검색에 거의 안 잡힙니다.\n' +
+      '사진 아래 빨간 칸에 설명을 쓰고 저장하시는 걸 권합니다.\n\n' +
+      '그래도 지금 저장할까요?'
+    )) { say('사진 설명을 채우고 다시 저장하세요.', 'bad'); return; }
+
     const body = htmlToMd(doc.innerHTML);
     const path = `${POSTS}/${slug}/index.mdx`;
     const sha = current.slug === slug ? current.sha : null;
@@ -682,7 +746,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
   $('#btnSrc').addEventListener('click', () => {
     const box = $('#srcbox');
     box.hidden = !box.hidden;
-    if (!box.hidden) box.textContent = htmlToMd(doc.innerHTML);
+    if (!box.hidden) { syncCaptions(); box.textContent = htmlToMd(doc.innerHTML); }
   });
 
   /* ====================================================================
@@ -777,6 +841,19 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     padding: .45rem .8rem; border-radius: 8px; border: 1px solid var(--line-strong);
     background: transparent; color: var(--fg); font-size: .875rem; cursor: pointer;
   }
+  /* 편집기 안의 사진 설명 칸 */
+  .ed-cap {
+    display: block; margin-top: .5rem; padding: .3rem .45rem;
+    font-size: .875rem; color: var(--faint); text-align: center;
+    border: 1px dashed transparent; border-radius: 6px; outline: none;
+  }
+  .ed-cap:focus { border-color: var(--brand, #2f6feb); color: var(--fg); }
+  .ed-cap.is-empty { border-color: #d1242f; }
+  .ed-cap.is-empty::before {
+    content: '사진 설명을 쓰세요 — 이미지 검색에 이 문구로 걸립니다';
+    color: #d1242f;
+  }
+
   .draft {
     display: flex; align-items: center; gap: .4rem;
     padding: .35rem .7rem; border-radius: 8px;

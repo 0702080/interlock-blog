@@ -33,9 +33,20 @@ description: 인터락 노트 — 산업용 인터락 시스템을 직접 설계
 
 ## 연락
 
-- GitHub — [github.com/0702080](https://github.com/0702080)
+{/* 아래 연락처는 src/consts.ts 의 BUSINESS 값을 그대로 읽어옵니다.
+     고칠 때는 그 파일 한 곳만 고치세요 — 구조화 데이터와 같은 값이 유지됩니다.
+     상호·전화·지역이 글자로(이미지 말고) 있어야 검색과 AI 가 읽습니다. */}
 
-{/* 이메일을 공개하려면 src/consts.ts 의 AUTHOR.email 에 적으세요. */}
+import { BUSINESS } from '../consts';
+
+<p><strong>{BUSINESS.name}</strong> — {BUSINESS.tagline}</p>
+
+<ul>
+  <li>전화 — <a href={`tel:${BUSINESS.phone.replace(/-/g, '')}`}>{BUSINESS.phone}</a></li>
+  <li>이메일 — <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a></li>
+  {BUSINESS.areaServed.length > 0 && <li>영업 지역 — {BUSINESS.areaServed.join(', ')}</li>}
+  <li>GitHub — <a href="https://github.com/0702080">github.com/0702080</a></li>
+</ul>
 
 <div class="callout callout--warn">
 <strong>안전 고지.</strong> 이 블로그의 회로와 코드는 제가 만든 환경에서 동작을 확인한 기록입니다.

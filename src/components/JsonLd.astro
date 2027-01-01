@@ -4,7 +4,7 @@
  * 구글이 "이건 2026-01-12 에 김강국이 쓴 기술 문서이고 영상이 들어있다" 를
  * 추측이 아니라 선언으로 읽게 합니다. 리치 결과 노출 조건이기도 합니다.
  */
-import { SITE_TITLE, SITE_URL, AUTHOR, absoluteUrl } from '../consts';
+import { SITE_TITLE, SITE_URL, AUTHOR, BUSINESS, absoluteUrl } from '../consts';
 
 interface Props {
   type: 'website' | 'article';
@@ -42,10 +42,48 @@ const person = {
   ...(AUTHOR.github ? { url: AUTHOR.github, sameAs: [AUTHOR.github] } : {}),
 };
 
-const publisher = {
-  '@type': 'Organization',
-  name: SITE_TITLE,
-  url: SITE_URL,
+/**
+ * 사업체 선언.
+ *
+ * 주소를 전부 채우면 LocalBusiness 로 올라갑니다 — 지역 검색·지도 대상이 됩니다.
+ * 한 칸이라도 비면 주소 없는 Organization 으로 내보냅니다(잘못된 LocalBusiness 보다 낫습니다).
+ */
+const a = BUSINESS.address;
+const hasAddress = Boolean(a.street && a.city && a.region);
+
+const publisher: Record<string, unknown> = {
+  '@type': hasAddress ? 'LocalBusiness' : 'Organization',
+  '@id': `${SITE_URL}/#org`,
+  name: BUSINESS.name,
+  url: absoluteUrl('/'),
+  ...(BUSINESS.tagline ? { description: BUSINESS.tagline } : {}),
+  ...(BUSINESS.phone ? { telephone: BUSINESS.phone } : {}),
+  ...(BUSINESS.email ? { email: BUSINESS.email } : {}),
+  ...(BUSINESS.areaServed.length ? { areaServed: BUSINESS.areaServed } : {}),
+  ...(BUSINESS.sameAs.length ? { sameAs: BUSINESS.sameAs } : {}),
+  ...(hasAddress
+    ? {
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: a.street,
+          addressLocality: a.city,
+          addressRegion: a.region,
+          ...(a.postalCode ? { postalCode: a.postalCode } : {}),
+          addressCountry: 'KR',
+        },
+      }
+    : {}),
+  ...(BUSINESS.phone
+    ? {
+        contactPoint: {
+          '@type': 'ContactPoint',
+          contactType: '문의',
+          telephone: BUSINESS.phone,
+          ...(BUSINESS.email ? { email: BUSINESS.email } : {}),
+          availableLanguage: ['ko'],
+        },
+      }
+    : {}),
 };
 
 const graph: Record<string, unknown>[] = [];
@@ -60,6 +98,8 @@ if (type === 'website') {
     inLanguage: 'ko-KR',
     publisher,
   });
+  // 사업체를 독립 노드로도 선언해야 검색·AI 가 '업체'로 인식합니다
+  graph.push(publisher);
 } else {
   graph.push({
     '@type': 'TechArticle',

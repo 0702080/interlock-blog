@@ -3,7 +3,7 @@
  * 모든 페이지의 <head>.
  * 구글이 읽는 신호 — title / description / canonical / OG / 구조화 데이터 — 가 전부 여기 모여 있습니다.
  */
-import { SITE_TITLE, SITE_URL, AUTHOR, absoluteUrl, url } from '../consts';
+import { SITE_TITLE, SITE_URL, AUTHOR, VERIFY, absoluteUrl, url } from '../consts';
 
 interface Props {
   title: string;
@@ -44,6 +44,10 @@ const ogImage = image ?? absoluteUrl('/og-default.png');
 
 <title>{fullTitle}</title>
 <meta name="description" content={description} />
+
+{/* 검색엔진 소유 확인 — src/consts.ts 의 VERIFY 에 코드를 넣으면 나갑니다 */}
+{VERIFY.google && <meta name="google-site-verification" content={VERIFY.google} />}
+{VERIFY.naver && <meta name="naver-site-verification" content={VERIFY.naver} />}
 
 {/* 중복 URL 문제를 막는 가장 중요한 한 줄 */}
 <link rel="canonical" href={canonical} />

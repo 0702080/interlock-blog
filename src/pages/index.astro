@@ -1,0 +1,67 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import PostCard from '../components/PostCard.astro';
+import { SITE_TITLE, SITE_DESCRIPTION, AUTHOR, url } from '../consts';
+
+const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+// 태그를 글 수 많은 순으로
+const counts = new Map<string, number>();
+for (const p of posts) for (const t of p.data.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+---
+
+<Base title={SITE_TITLE} description={SITE_DESCRIPTION} path="/">
+  <section class="wrap hero">
+    <h1 class="hero__ttl">{SITE_TITLE}</h1>
+    <p class="hero__sub">{SITE_DESCRIPTION}</p>
+    <p class="hero__by">{AUTHOR.bio}</p>
+
+    {topTags.length > 0 && (
+      <ul class="hero__tags">
+        {topTags.map(([t, n]) => (
+          <li>
+            <a href={url(`/tags/${encodeURIComponent(t)}`)}>{t}<span>{n}</span></a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+
+  <section class="wrap list">
+    <h2 class="sr-only">글 목록</h2>
+    {posts.length === 0 ? (
+      <p class="empty">
+        아직 글이 없습니다. <code>src/content/posts/</code> 에 <code>.mdx</code> 파일을 추가하세요.
+      </p>
+    ) : (
+      posts.map((post) => <PostCard post={post} />)
+    )}
+  </section>
+</Base>
+
+<style>
+  .hero { padding-block: 4rem 2.5rem; border-bottom: 1px solid var(--line); }
+  .hero__ttl { font-size: clamp(1.875rem, 5vw, 2.5rem); font-weight: 800; letter-spacing: -.04em; }
+  .hero__sub { margin-top: .9rem; font-size: 1.0625rem; color: var(--muted); line-height: 1.8; }
+  .hero__by { margin-top: .6rem; font-size: .9375rem; color: var(--faint); line-height: 1.75; }
+  .hero__tags { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1.5rem; }
+  .hero__tags a {
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .3rem .75rem; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line);
+    font-size: .875rem; color: var(--muted);
+  }
+  .hero__tags a:hover { color: var(--accent); border-color: var(--accent); }
+  .hero__tags span { font-size: .75rem; color: var(--faint); }
+
+  .list { padding-block: 2.5rem; }
+  .empty { color: var(--muted); }
+  .empty code {
+    padding: .15em .4em; border-radius: 4px;
+    background: var(--code-bg); border: 1px solid var(--line); font-size: .875em;
+  }
+</style>

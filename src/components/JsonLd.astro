@@ -1,0 +1,109 @@
+---
+/**
+ * 구조화 데이터 (schema.org JSON-LD).
+ * 구글이 "이건 2026-01-12 에 김강국이 쓴 기술 문서이고 영상이 들어있다" 를
+ * 추측이 아니라 선언으로 읽게 합니다. 리치 결과 노출 조건이기도 합니다.
+ */
+import { SITE_TITLE, SITE_URL, AUTHOR, absoluteUrl } from '../consts';
+
+interface Props {
+  type: 'website' | 'article';
+  title: string;
+  description: string;
+  path: string;
+  image?: string;
+  publishedTime?: Date;
+  modifiedTime?: Date;
+  tags?: string[];
+  youtube?: string;
+  /** 빵부스러기 경로: [['전체 글','/'], ['도어 인터락','/tags/도어인터락']] */
+  breadcrumbs?: [string, string][];
+}
+
+const {
+  type,
+  title,
+  description,
+  path,
+  image,
+  publishedTime,
+  modifiedTime,
+  tags = [],
+  youtube,
+  breadcrumbs = [],
+} = Astro.props;
+
+const canonical = absoluteUrl(path);
+
+const person = {
+  '@type': 'Person',
+  name: AUTHOR.name,
+  description: AUTHOR.bio,
+  ...(AUTHOR.github ? { url: AUTHOR.github, sameAs: [AUTHOR.github] } : {}),
+};
+
+const publisher = {
+  '@type': 'Organization',
+  name: SITE_TITLE,
+  url: SITE_URL,
+};
+
+const graph: Record<string, unknown>[] = [];
+
+if (type === 'website') {
+  graph.push({
+    '@type': 'WebSite',
+    '@id': `${SITE_URL}/#website`,
+    url: absoluteUrl('/'),
+    name: SITE_TITLE,
+    description,
+    inLanguage: 'ko-KR',
+    publisher,
+  });
+} else {
+  graph.push({
+    '@type': 'TechArticle',
+    '@id': `${canonical}#article`,
+    headline: title,
+    description,
+    url: canonical,
+    inLanguage: 'ko-KR',
+    ...(image ? { image: [image] } : {}),
+    ...(publishedTime ? { datePublished: publishedTime.toISOString() } : {}),
+    // 수정일이 없으면 발행일을 그대로 씁니다 — 둘 다 없으면 구글이 날짜를 안 보여줍니다.
+    dateModified: (modifiedTime ?? publishedTime)?.toISOString(),
+    author: person,
+    publisher,
+    ...(tags.length ? { keywords: tags.join(', ') } : {}),
+    mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
+  });
+
+  if (youtube) {
+    graph.push({
+      '@type': 'VideoObject',
+      name: title,
+      description,
+      thumbnailUrl: [`https://i.ytimg.com/vi/${youtube}/maxresdefault.jpg`],
+      ...(publishedTime ? { uploadDate: publishedTime.toISOString() } : {}),
+      embedUrl: `https://www.youtube.com/embed/${youtube}`,
+      contentUrl: `https://www.youtube.com/watch?v=${youtube}`,
+    });
+  }
+}
+
+if (breadcrumbs.length) {
+  graph.push({
+    '@type': 'BreadcrumbList',
+    itemListElement: breadcrumbs.map(([name, href], i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name,
+      item: absoluteUrl(href),
+    })),
+  });
+}
+
+const jsonLd = { '@context': 'https://schema.org', '@graph': graph };
+---
+
+<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} is:inline />

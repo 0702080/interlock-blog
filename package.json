@@ -1,0 +1,20 @@
+{
+  "name": "interlock-blog",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "new": "node scripts/new-post.mjs",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "clean": "node -e \"fs.rmSync('.astro',{recursive:true,force:true});fs.rmSync('node_modules/.astro',{recursive:true,force:true});fs.rmSync('dist',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^4.0.8",
+    "@astrojs/rss": "^4.0.11",
+    "@astrojs/sitemap": "^3.2.1",
+    "astro": "^5.2.5",
+    "sharp": "^0.33.5"
+  }
+}

@@ -1,0 +1,24 @@
+import rss from '@astrojs/rss';
+import { getCollection } from 'astro:content';
+import { SITE_TITLE, SITE_DESCRIPTION } from '../consts';
+
+export async function GET(context) {
+  const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+  );
+
+  return rss({
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    // context.site 에는 astro.config 의 site 가 들어옵니다. base 는 link 에서 처리합니다.
+    site: context.site,
+    customData: '<language>ko-kr</language>',
+    items: posts.map((post) => ({
+      title: post.data.title,
+      description: post.data.description,
+      pubDate: post.data.pubDate,
+      categories: post.data.tags,
+      link: `${import.meta.env.BASE_URL.replace(/\/$/, '')}/posts/${post.id}`,
+    })),
+  });
+}

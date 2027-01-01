@@ -1,0 +1,64 @@
+---
+import { SITE_TITLE, NAV, url } from '../consts';
+const here = Astro.url.pathname.replace(/\/$/, '');
+---
+
+<header class="hd">
+  <div class="wrap hd__in">
+    <a class="hd__logo" href={url('/')}>{SITE_TITLE}</a>
+
+    <nav class="hd__nav" aria-label="주 메뉴">
+      {NAV.map((item) => {
+        const href = url(item.href);
+        const active = href.replace(/\/$/, '') === here;
+        return (
+          <a href={href} class:list={['hd__link', { 'is-on': active }]} aria-current={active ? 'page' : undefined}>
+            {item.label}
+          </a>
+        );
+      })}
+    </nav>
+
+    <button class="hd__theme" id="themeBtn" type="button" aria-label="밝게/어둡게 전환">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+    </button>
+  </div>
+</header>
+
+<style>
+  .hd {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--bg-blur); border-bottom: 1px solid var(--line);
+    backdrop-filter: saturate(150%) blur(10px);
+  }
+  .hd__in { display: flex; align-items: center; gap: 1.5rem; height: 60px; }
+  .hd__logo { font-weight: 700; font-size: 1.0625rem; letter-spacing: -.03em; }
+  .hd__nav { display: flex; gap: .25rem; margin-left: auto; }
+  .hd__link {
+    padding: .4rem .7rem; border-radius: 7px; font-size: .9375rem;
+    color: var(--muted); transition: color .15s, background .15s;
+  }
+  .hd__link:hover { color: var(--fg); background: var(--surface); }
+  .hd__link.is-on { color: var(--fg); font-weight: 600; }
+  .hd__theme {
+    display: grid; place-items: center; width: 34px; height: 34px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .hd__theme:hover { color: var(--fg); background: var(--surface); }
+  @media (max-width: 520px) {
+    .hd__in { gap: .5rem; }
+    .hd__link { padding: .4rem .5rem; font-size: .875rem; }
+  }
+</style>
+
+<script>
+  const btn = document.getElementById('themeBtn');
+  btn?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('theme', next); } catch {}
+  });
+</script>

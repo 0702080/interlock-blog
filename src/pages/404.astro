@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../consts';
+---
+
+<Base title="페이지를 찾을 수 없습니다" description="요청하신 주소에 페이지가 없습니다." path="/404" noindex>
+  <section class="wrap nf">
+    <p class="nf__code">404</p>
+    <h1 class="nf__ttl">페이지를 찾을 수 없습니다</h1>
+    <p class="nf__desc">주소가 바뀌었거나 삭제된 글일 수 있습니다.</p>
+    <a class="nf__btn" href={url('/')}>전체 글 보기</a>
+  </section>
+</Base>
+
+<style>
+  .nf { padding-block: 6rem; text-align: center; }
+  .nf__code { font-size: 3.5rem; font-weight: 800; color: var(--line-strong); letter-spacing: -.05em; }
+  .nf__ttl { margin-top: .5rem; font-size: 1.375rem; letter-spacing: -.03em; }
+  .nf__desc { margin-top: .6rem; color: var(--muted); }
+  .nf__btn {
+    display: inline-block; margin-top: 1.75rem; padding: .7rem 1.4rem;
+    border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: .9375rem;
+  }
+  .nf__btn:hover { filter: brightness(1.08); }
+</style>

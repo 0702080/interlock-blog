@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://0702080.github.io/interlock-blog/sitemap-index.xml

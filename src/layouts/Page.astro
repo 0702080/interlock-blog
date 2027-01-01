@@ -1,0 +1,47 @@
+---
+/**
+ * 일반 페이지(소개 등)용 레이아웃.
+ *
+ * src/pages/ 안의 .mdx 파일이 이걸 layout 으로 지정하면,
+ * 글과 똑같이 마크다운만 쓰면 페이지가 됩니다.
+ */
+import Base from './Base.astro';
+import { stripBase } from '../consts';
+
+interface Props {
+  frontmatter: {
+    title: string;
+    description: string;
+    /** 검색 색인에서 빼고 싶을 때 */
+    noindex?: boolean;
+  };
+}
+
+const { title, description, noindex } = Astro.props.frontmatter;
+const path = stripBase(Astro.url.pathname);
+---
+
+<Base
+  title={title}
+  description={description}
+  path={path}
+  noindex={noindex}
+  breadcrumbs={[['전체 글', '/'], [title, path]]}
+>
+  <article class="wrap page">
+    <h1 class="page__ttl">{title}</h1>
+    <div class="prose">
+      <slot />
+    </div>
+  </article>
+</Base>
+
+<style>
+  .page { padding-block: 3.5rem 2rem; }
+  .page__ttl {
+    margin-bottom: 2rem;
+    font-size: clamp(1.625rem, 4vw, 2rem);
+    font-weight: 800;
+    letter-spacing: -.035em;
+  }
+</style>

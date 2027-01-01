@@ -1,0 +1,62 @@
+---
+import { Image } from 'astro:assets';
+import { url } from '../consts';
+import { resolveUpload } from '../lib/images';
+import type { CollectionEntry } from 'astro:content';
+
+interface Props { post: CollectionEntry<'posts'> }
+const { post } = Astro.props;
+const d = post.data;
+const href = url(`/posts/${post.id}`);
+const cover = resolveUpload(d.cover);
+const iso = d.pubDate.toISOString();
+const label = d.pubDate.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+---
+
+<article class="card">
+  {cover && (
+    <a href={href} class="card__thumb" tabindex="-1" aria-hidden="true">
+      <Image src={cover} alt="" widths={[400, 720]} sizes="(max-width: 800px) 100vw, 720px" loading="lazy" />
+    </a>
+  )}
+
+  <div class="card__body">
+    <h2 class="card__title"><a href={href}>{d.title}</a></h2>
+    <p class="card__desc">{d.description}</p>
+
+    <div class="card__meta">
+      <time datetime={iso}>{label}</time>
+      {d.youtube && <span class="card__vid">영상</span>}
+    </div>
+
+    {d.tags.length > 0 && (
+      <ul class="card__tags">
+        {d.tags.map((t) => (
+          <li><a href={url(`/tags/${encodeURIComponent(t)}`)}>{t}</a></li>
+        ))}
+      </ul>
+    )}
+  </div>
+</article>
+
+<style>
+  .card { padding-block: 2rem; border-bottom: 1px solid var(--line); }
+  .card:first-child { padding-top: 0; }
+  .card__thumb { display: block; margin-bottom: 1.1rem; border-radius: 10px; overflow: hidden; }
+  .card__thumb :global(img) { width: 100%; height: auto; display: block; aspect-ratio: 36/19; object-fit: cover; }
+  .card__title { font-size: 1.4375rem; line-height: 1.4; letter-spacing: -.03em; }
+  .card__title a:hover { color: var(--accent); }
+  .card__desc { margin-top: .5rem; color: var(--muted); line-height: 1.75; }
+  .card__meta { display: flex; align-items: center; gap: .6rem; margin-top: .9rem; font-size: .8125rem; color: var(--faint); }
+  .card__vid {
+    padding: .1rem .45rem; border: 1px solid var(--line-strong); border-radius: 4px;
+    font-size: .6875rem; color: var(--muted);
+  }
+  .card__tags { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .8rem; list-style: none; }
+  .card__tags a {
+    display: inline-block; padding: .2rem .6rem; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line);
+    font-size: .8125rem; color: var(--muted);
+  }
+  .card__tags a:hover { color: var(--accent); border-color: var(--accent); }
+</style>

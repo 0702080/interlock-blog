@@ -1,0 +1,198 @@
+/* ===========================================================================
+   인터락 노트 — 읽기 우선 타이포그래피
+   =========================================================================== */
+
+:root {
+  --bg:          #ffffff;
+  --bg-blur:     rgba(255, 255, 255, .82);
+  --surface:     #f7f8fa;
+  --line:        #e6e8ec;
+  --line-strong: #d4d8df;
+
+  --fg:          #1a1d23;
+  --muted:       #5a6270;
+  --faint:       #8b93a1;
+
+  --accent:      #1f6feb;
+  --accent-soft: #e8f0fe;
+
+  --code-bg:     #f3f4f6;
+
+  --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+          system-ui, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --wrap: 760px;
+}
+
+:root[data-theme="dark"] {
+  --bg:          #121418;
+  --bg-blur:     rgba(18, 20, 24, .82);
+  --surface:     #1a1d23;
+  --line:        #272b33;
+  --line-strong: #363b45;
+
+  --fg:          #e8eaed;
+  --muted:       #a0a7b4;
+  --faint:       #727a88;
+
+  --accent:      #58a6ff;
+  --accent-soft: #15233a;
+
+  --code-bg:     #1a1d23;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  /* 앵커로 이동할 때 고정 헤더에 제목이 가리지 않도록 */
+  scroll-padding-top: 76px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  letter-spacing: -.012em;
+  /* 국문: 어절 중간에서 줄바꿈 금지 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+img, svg, video { max-width: 100%; display: block; }
+a { color: inherit; text-decoration: none; }
+ul, ol { list-style: none; }
+
+h1, h2, h3, h4 { line-height: 1.4; letter-spacing: -.03em; font-weight: 700; }
+
+::selection { background: var(--accent); color: #fff; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* 스크린리더 전용 */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.wrap { width: 100%; max-width: var(--wrap); margin-inline: auto; padding-inline: 20px; }
+
+.skip {
+  position: absolute; left: -9999px; top: 0; z-index: 100;
+  padding: .7rem 1.1rem; background: var(--accent); color: #fff; border-radius: 0 0 8px 0;
+}
+.skip:focus { left: 0; }
+
+/* ===========================================================================
+   본문 (마크다운이 렌더링되는 영역)
+   =========================================================================== */
+
+.prose { font-size: 1.0625rem; }
+
+.prose > * + * { margin-top: 1.5rem; }
+
+.prose h2 {
+  margin-top: 3rem; padding-top: .6rem;
+  font-size: 1.5rem; border-top: 1px solid var(--line);
+}
+.prose h3 { margin-top: 2.25rem; font-size: 1.1875rem; }
+.prose h2 + *, .prose h3 + * { margin-top: .9rem; }
+
+/* 제목 옆 앵커 링크 (rehype-autolink-headings) */
+.prose .heading-anchor {
+  margin-left: .4rem; color: var(--faint); font-weight: 400;
+  opacity: 0; transition: opacity .15s;
+}
+.prose h2:hover .heading-anchor,
+.prose h3:hover .heading-anchor,
+.prose .heading-anchor:focus { opacity: 1; }
+
+.prose p { line-height: 1.85; }
+
+.prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.prose a:hover { text-decoration-color: var(--accent); }
+
+.prose strong { font-weight: 700; }
+
+.prose ul, .prose ol { padding-left: 1.3rem; }
+.prose ul { list-style: disc; }
+.prose ol { list-style: decimal; }
+.prose li { margin-top: .5rem; line-height: 1.8; }
+.prose li::marker { color: var(--faint); }
+
+.prose blockquote {
+  padding: .2rem 0 .2rem 1.1rem;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+
+.prose img {
+  width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line);
+}
+.prose figure { margin-block: 2rem; }
+.prose figcaption {
+  margin-top: .6rem; font-size: .875rem; color: var(--faint); text-align: center;
+}
+
+.prose hr { border: 0; border-top: 1px solid var(--line); margin-block: 3rem; }
+
+/* 표 — 사양서·핀맵에 많이 쓰게 됩니다 */
+.prose table {
+  width: 100%; border-collapse: collapse; font-size: .9375rem; display: block;
+  overflow-x: auto;
+}
+.prose th, .prose td {
+  padding: .6rem .8rem; border: 1px solid var(--line); text-align: left;
+  white-space: nowrap;
+}
+.prose th { background: var(--surface); font-weight: 700; }
+
+/* 코드 */
+.prose :not(pre) > code {
+  padding: .15em .4em; border-radius: 4px;
+  background: var(--code-bg); border: 1px solid var(--line);
+  font-family: var(--mono); font-size: .875em;
+  word-break: break-all;
+}
+.prose pre {
+  padding: 1.1rem 1.25rem; border-radius: 10px; overflow-x: auto;
+  border: 1px solid var(--line);
+  font-size: .875rem; line-height: 1.7;
+  tab-size: 2;
+}
+.prose pre code { font-family: var(--mono); }
+
+/* 안내 박스 — :::note 대신 마크다운에서 직접 쓸 수 있게 */
+.prose .callout {
+  padding: 1rem 1.25rem; border-radius: 10px;
+  background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  font-size: .9375rem;
+}
+.prose .callout--warn {
+  background: color-mix(in srgb, #f59e0b 12%, transparent);
+  border-color: color-mix(in srgb, #f59e0b 35%, transparent);
+}
+
+@media (max-width: 560px) {
+  body { font-size: 1rem; }
+  .prose h2 { font-size: 1.3125rem; }
+  .prose h3 { font-size: 1.125rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}

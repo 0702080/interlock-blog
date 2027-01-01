@@ -1,0 +1,74 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import JsonLd from '../components/JsonLd.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { SITE_LANG } from '../consts';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  image?: string;
+  type?: 'website' | 'article';
+  publishedTime?: Date;
+  modifiedTime?: Date;
+  tags?: string[];
+  youtube?: string;
+  breadcrumbs?: [string, string][];
+  noindex?: boolean;
+}
+
+const p = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang={SITE_LANG}>
+  <head>
+    <BaseHead
+      title={p.title}
+      description={p.description}
+      path={p.path}
+      image={p.image}
+      type={p.type}
+      publishedTime={p.publishedTime}
+      modifiedTime={p.modifiedTime}
+      tags={p.tags}
+      noindex={p.noindex}
+    />
+    <JsonLd
+      type={p.type ?? 'website'}
+      title={p.title}
+      description={p.description}
+      path={p.path}
+      image={p.image}
+      publishedTime={p.publishedTime}
+      modifiedTime={p.modifiedTime}
+      tags={p.tags}
+      youtube={p.youtube}
+      breadcrumbs={p.breadcrumbs}
+    />
+    {/* 깜빡임 없이 테마 적용 — 렌더 전에 실행되어야 하므로 인라인입니다 */}
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('theme');
+          const dark = saved
+            ? saved === 'dark'
+            : matchMedia('(prefers-color-scheme: dark)').matches;
+          if (dark) document.documentElement.dataset.theme = 'dark';
+        } catch {}
+      })();
+    </script>
+  </head>
+
+  <body>
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <Header />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+  </body>
+</html>

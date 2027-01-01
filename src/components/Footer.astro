@@ -1,0 +1,30 @@
+---
+import { SITE_TITLE, AUTHOR, url } from '../consts';
+const year = new Date().getFullYear();
+---
+
+<footer class="ft">
+  <div class="wrap ft__in">
+    <p class="ft__name">{SITE_TITLE}</p>
+    <p class="ft__bio">{AUTHOR.bio}</p>
+    <nav class="ft__links" aria-label="바닥글 링크">
+      <a href={url('/')}>전체 글</a>
+      <a href={url('/tags')}>태그</a>
+      <a href={url('/about')}>소개</a>
+      <a href={url('/rss.xml')}>RSS</a>
+      {AUTHOR.github && <a href={AUTHOR.github} rel="me noopener" target="_blank">GitHub</a>}
+    </nav>
+    <p class="ft__copy">© {year} {AUTHOR.name}</p>
+  </div>
+</footer>
+
+<style>
+  .ft { margin-top: 5rem; border-top: 1px solid var(--line); background: var(--surface); }
+  .ft__in { padding-block: 2.5rem 3rem; }
+  .ft__name { font-weight: 700; letter-spacing: -.02em; }
+  .ft__bio { margin-top: .4rem; font-size: .875rem; color: var(--muted); max-width: 46ch; }
+  .ft__links { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.25rem; font-size: .875rem; }
+  .ft__links a { color: var(--muted); }
+  .ft__links a:hover { color: var(--accent); }
+  .ft__copy { margin-top: 1.5rem; font-size: .8125rem; color: var(--faint); }
+</style>

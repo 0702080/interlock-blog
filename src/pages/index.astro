@@ -39,7 +39,6 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
 
   {/* 글쓰기 토큰이 있는 본인에게만 보입니다. 방문자에게는 숨겨집니다. */}
   <div class="wrap wrap--wide order-bar" id="orderBar" hidden>
-    <span class="ob__hint">타일을 끌어서 순서를 바꿀 수 있습니다</span>
     <span class="ob__msg" id="obMsg"></span>
   </div>
 
@@ -69,10 +68,14 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
     const API = 'https://api.github.com';
     const POSTS = 'src/content/posts';
     const $ = (s) => document.querySelector(s);
-    const list = $('#list'), msg = $('#obMsg');
-    $('#orderBar').hidden = false;
+    const bar = $('#orderBar'), list = $('#list'), msg = $('#obMsg');
 
-    const say = (t, k) => { msg.textContent = t || ''; msg.className = 'ob__msg' + (k ? ' is-' + k : ''); };
+    // 알릴 내용이 있을 때만 줄이 나타납니다 (평소에는 빈 자리를 차지하지 않음)
+    const say = (t, k) => {
+      msg.textContent = t || '';
+      msg.className = 'ob__msg' + (k ? ' is-' + k : '');
+      bar.hidden = !t;
+    };
     const slugs = () => [...list.querySelectorAll('.tile')].map((t) => t.dataset.slug);
 
     async function gh(path, opts = {}) {
@@ -304,11 +307,6 @@ const topTags = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
 
   /* 순서 바꾸기 (본인만 보임) */
   .order-bar { display: flex; align-items: center; gap: .6rem; padding-top: 1rem; }
-  .ob__hint {
-    padding: .25rem .6rem; border-radius: 6px;
-    background: var(--surface); border: 1px solid var(--line);
-    font-size: .75rem; color: var(--faint);
-  }
   .ob__msg { font-size: .8125rem; color: var(--faint); }
   .ob__msg.is-ok { color: #1a7f37; }
   .ob__msg.is-bad { color: #cf222e; }

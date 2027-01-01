@@ -63,13 +63,20 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
           <span class="ed__state" id="state"></span>
         </div>
         <div class="ed__right">
-          <label class="draft"><input type="checkbox" id="fDraft" checked /> 초안</label>
+          <label class="draft" id="draftWrap">
+            <input type="checkbox" id="fDraft" checked /> 초안 (체크하면 사이트에 안 올라감)
+          </label>
           <button class="btn btn--ghost" id="btnNew">새 글</button>
           <button class="btn" id="btnSave">저장</button>
         </div>
       </header>
 
       <div class="ed__list" id="list" hidden></div>
+
+      <p class="draft-note" id="draftNote">
+        <b>지금은 초안입니다.</b> 이대로 저장하면 사이트에 올라가지 않습니다.
+        공개하려면 위의 <b>초안</b> 체크를 끄세요.
+      </p>
 
       <div class="ed__meta">
         <input class="f f--title" id="fTitle" placeholder="제목을 입력하세요" />
@@ -571,6 +578,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
       $('#fTags').value = (data.tags || []).join(', ');
       $('#fDraft').checked = !!data.draft;
       slugTouched = true;
+      syncDraftUi();
       $('#spaceSel').value = data.spacing || 'normal';
       doc.dataset.spacing = $('#spaceSel').value;
       doc.innerHTML = mdToHtml(body) || '<p><br></p>';
@@ -594,9 +602,20 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     doc.dataset.spacing = 'normal';
     doc.innerHTML = '<p><br></p>';
     slugTouched = false;
+    syncDraftUi();
     say('');
   }
   $('#btnNew').addEventListener('click', newPost);
+
+  /** 초안 여부에 따라 저장 버튼과 안내를 바꿉니다 */
+  function syncDraftUi() {
+    const draft = $('#fDraft').checked;
+    $('#btnSave').textContent = draft ? '초안으로 저장' : '공개 저장';
+    $('#btnSave').classList.toggle('btn--draft', draft);
+    $('#draftNote').hidden = !draft;
+    $('#draftWrap').classList.toggle('is-on', draft);
+  }
+  $('#fDraft').addEventListener('change', syncDraftUi);
 
   async function putFile(path, contentB64, message, sha) {
     return gh(`/repos/${OWNER}/${REPO}/contents/${path}`, {
@@ -639,8 +658,8 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
       current = { slug, sha: res.content.sha };
       say(
         draft
-          ? '저장했습니다 (초안 — 사이트에는 안 올라갑니다)'
-          : '저장했습니다. 1~2분 뒤 사이트에 반영됩니다.' + (updatedDate ? ' 목록 맨 위로 올라갑니다.' : ''),
+          ? '초안으로 저장했습니다 — 사이트에는 아직 올라가지 않습니다. 공개하려면 초안 체크를 끄고 다시 저장하세요.'
+          : '공개로 저장했습니다. 1~2분 뒤 사이트에 나타납니다.' + (updatedDate ? ' 목록 맨 위로 올라갑니다.' : ''),
         'ok'
       );
       loadList();
@@ -750,7 +769,25 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     padding: .45rem .8rem; border-radius: 8px; border: 1px solid var(--line-strong);
     background: transparent; color: var(--fg); font-size: .875rem; cursor: pointer;
   }
-  .draft { display: flex; align-items: center; gap: .35rem; font-size: .875rem; color: var(--muted); }
+  .draft {
+    display: flex; align-items: center; gap: .4rem;
+    padding: .35rem .7rem; border-radius: 8px;
+    border: 1px solid var(--line); font-size: .8125rem; color: var(--muted); cursor: pointer;
+  }
+  .draft.is-on {
+    border-color: #d1a000; color: #8a6d00;
+    background: color-mix(in srgb, #ffc400 14%, transparent);
+  }
+  :root[data-theme="dark"] .draft.is-on { color: #e3b341; }
+
+  .btn--draft { background: var(--muted); }
+
+  .draft-note {
+    margin-top: .9rem; padding: .7rem 1rem; border-radius: 8px;
+    background: color-mix(in srgb, #ffc400 12%, transparent);
+    border: 1px solid color-mix(in srgb, #ffc400 40%, transparent);
+    font-size: .8125rem; line-height: 1.7; color: var(--fg);
+  }
 
   .ed__list { display: flex; flex-wrap: wrap; gap: .4rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
   .list__item {

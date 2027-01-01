@@ -34,6 +34,9 @@ const posts = defineCollection({
       /** 유튜브 영상 ID (watch?v= 뒤의 11자). 넣으면 VideoObject 구조화 데이터가 붙습니다. */
       youtube: z.string().optional(),
 
+      /** 줄간격 — 글쓰기 화면에서 고릅니다. */
+      spacing: z.enum(['narrow', 'normal', 'wide']).default('normal'),
+
       /** true 면 빌드에서 제외됩니다. */
       draft: z.boolean().default(false),
 

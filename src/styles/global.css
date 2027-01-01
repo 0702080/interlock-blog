@@ -94,9 +94,16 @@ h1, h2, h3, h4 { line-height: 1.4; letter-spacing: -.03em; font-weight: 700; }
    본문 (마크다운이 렌더링되는 영역)
    =========================================================================== */
 
-.prose { font-size: 1.0625rem; }
+.prose {
+  font-size: 1.0625rem;
+  /* 줄간격 — 글마다 좁게/보통/넓게 로 바꿀 수 있습니다 */
+  --lh: 1.85;
+  --gap: 1.5rem;
+}
+.prose[data-spacing="narrow"] { --lh: 1.6;  --gap: .85rem; }
+.prose[data-spacing="wide"]   { --lh: 2.15; --gap: 2.1rem; }
 
-.prose > * + * { margin-top: 1.5rem; }
+.prose > * + * { margin-top: var(--gap); }
 
 .prose h2 {
   margin-top: 3rem; padding-top: .6rem;
@@ -114,7 +121,7 @@ h1, h2, h3, h4 { line-height: 1.4; letter-spacing: -.03em; font-weight: 700; }
 .prose h3:hover .heading-anchor,
 .prose .heading-anchor:focus { opacity: 1; }
 
-.prose p { line-height: 1.85; }
+.prose p { line-height: var(--lh); }
 
 .prose a {
   color: var(--accent);
@@ -130,7 +137,7 @@ h1, h2, h3, h4 { line-height: 1.4; letter-spacing: -.03em; font-weight: 700; }
 .prose ul, .prose ol { padding-left: 1.3rem; }
 .prose ul { list-style: disc; }
 .prose ol { list-style: decimal; }
-.prose li { margin-top: .5rem; line-height: 1.8; }
+.prose li { margin-top: .5rem; line-height: var(--lh); }
 .prose li::marker { color: var(--faint); }
 
 .prose blockquote {

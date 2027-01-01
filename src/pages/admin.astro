@@ -76,7 +76,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
         <textarea class="f f--desc" id="fDesc" rows="2"
           placeholder="검색결과에 나올 미리보기 문장 (한글 70~80자). 비우면 저장되지 않습니다."></textarea>
         <div class="ed__row">
-          <label class="lab">주소<input class="f" id="fSlug" placeholder="door-interlock-wiring" /></label>
+          <label class="lab">주소 (자동으로 채워집니다)<input class="f" id="fSlug" placeholder="door-interlock-wiring" /></label>
           <label class="lab">발행일<input class="f" id="fDate" type="date" /></label>
           <label class="lab">태그<input class="f" id="fTags" placeholder="도어 인터락, ESP32" /></label>
         </div>
@@ -90,6 +90,11 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
           <option value="blockquote">인용</option>
           <option value="pre">코드</option>
         </select>
+        <select class="tool tool--sel" id="spaceSel" title="줄간격">
+          <option value="narrow">줄간격 좁게</option>
+          <option value="normal" selected>줄간격 보통</option>
+          <option value="wide">줄간격 넓게</option>
+        </select>
         <span class="sep"></span>
         <button class="tool" data-cmd="bold" title="굵게 (Ctrl+B)"><b>가</b></button>
         <button class="tool" data-cmd="italic" title="기울임 (Ctrl+I)"><i>가</i></button>
@@ -102,7 +107,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
         <input type="file" id="filePick" accept="image/*" multiple hidden />
         <span class="sep"></span>
         <button class="tool" data-cmd="removeFormat" title="서식 지우기">서식 지우기</button>
-        <span class="tools__hint">사진: 끌어다 놓기 · Ctrl+V · ⠿ 끌어 위치 이동 · 파란 점으로 크기 조절</span>
+        <span class="tools__hint">Enter = 새 문단 · Shift+Enter = 줄만 바꾸기 · 사진은 ⠿ 이동, 파란 점 크기</span>
       </div>
 
       <div class="ed__wrap" id="dropzone">
@@ -276,6 +281,11 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
   );
 
   $('#blockSel').addEventListener('change', (e) => exec('formatBlock', e.target.value));
+
+  $('#spaceSel').addEventListener('change', (e) => {
+    doc.dataset.spacing = e.target.value;
+    doc.focus();
+  });
 
   function syncBlockSel() {
     const sel = window.getSelection();
@@ -455,6 +465,30 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
   dz.addEventListener('dragleave', (e) => { if (!dz.contains(e.relatedTarget)) dz.classList.remove('is-over'); });
   dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('is-over'); handleFiles(e.dataTransfer.files); });
 
+  /* ---------- 주소 자동 채우기 ----------
+     한글 제목은 주소로 쓸 수 없어서, 날짜 기반으로 겹치지 않는 값을 만듭니다.
+     직접 고치시면 그 값을 그대로 씁니다. */
+  let slugTouched = false;
+  let knownSlugs = [];
+
+  $('#fSlug').addEventListener('input', () => { slugTouched = true; });
+
+  function autoSlug() {
+    const day = $('#fDate').value || new Date().toLocaleDateString('sv-SE');
+    const base = 'post-' + day.replace(/-/g, '');
+    if (!knownSlugs.includes(base)) return base;
+    for (let i = 2; i < 200; i++) if (!knownSlugs.includes(`${base}-${i}`)) return `${base}-${i}`;
+    return `${base}-${Date.now()}`;
+  }
+
+  function fillSlugIfEmpty() {
+    if (slugTouched && $('#fSlug').value.trim()) return;
+    if (current.slug) return;                 // 기존 글을 고치는 중이면 건드리지 않음
+    $('#fSlug').value = autoSlug();
+  }
+  $('#fTitle').addEventListener('input', fillSlugIfEmpty);
+  $('#fDate').addEventListener('change', () => { if (!slugTouched) fillSlugIfEmpty(); });
+
   /* ====================================================================
      frontmatter
      ==================================================================== */
@@ -467,6 +501,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
       `description: ${yq(d.description)}`,
       `pubDate: ${d.pubDate}`,
       d.tags.length ? `tags: [${d.tags.map(yq).join(', ')}]` : null,
+      d.spacing && d.spacing !== 'normal' ? `spacing: ${d.spacing}` : null,
       d.draft ? 'draft: true' : null,
       '---',
       '',
@@ -476,7 +511,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
 
   function parseFile(text) {
     const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
-    const d = { title: '', description: '', pubDate: '', tags: [], draft: false };
+    const d = { title: '', description: '', pubDate: '', tags: [], draft: false, spacing: 'normal' };
     let body = text;
     if (m) {
       body = text.slice(m[0].length);
@@ -507,6 +542,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     try {
       const items = await gh(`/repos/${OWNER}/${REPO}/contents/${POSTS}?ref=${BRANCH}`);
       const dirs = items.filter((i) => i.type === 'dir');
+      knownSlugs = dirs.map((d) => d.name);
       box.innerHTML = dirs.length
         ? dirs.map((d) => `<button class="list__item" data-slug="${d.name}">${d.name}</button>`).join('')
         : '<p class="list__empty">아직 글이 없습니다.</p>';
@@ -533,6 +569,9 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
       $('#fDate').value = (data.pubDate || '').slice(0, 10);
       $('#fTags').value = (data.tags || []).join(', ');
       $('#fDraft').checked = !!data.draft;
+      slugTouched = true;
+      $('#spaceSel').value = data.spacing || 'normal';
+      doc.dataset.spacing = $('#spaceSel').value;
       doc.innerHTML = mdToHtml(body) || '<p><br></p>';
       normalizeDoc();
       $('#list').hidden = true;
@@ -550,7 +589,10 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     $('#fDate').value = new Date().toLocaleDateString('sv-SE');
     $('#fTags').value = '';
     $('#fDraft').checked = true;
+    $('#spaceSel').value = 'normal';
+    doc.dataset.spacing = 'normal';
     doc.innerHTML = '<p><br></p>';
+    slugTouched = false;
     say('');
   }
   $('#btnNew').addEventListener('click', newPost);
@@ -569,11 +611,16 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     const pubDate = $('#fDate').value;
     const tags = $('#fTags').value.split(',').map((s) => s.trim()).filter(Boolean);
     const draft = $('#fDraft').checked;
+    const spacing = $('#spaceSel').value;
 
-    if (!title) return say('제목을 입력하세요.', 'bad');
-    if (description.length < 10) return say('미리보기 문장을 10자 이상 쓰세요. 검색결과에 그대로 나옵니다.', 'bad');
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return say('주소는 영문 소문자·숫자·하이픈만 됩니다. 예) door-interlock-wiring', 'bad');
-    if (!pubDate) return say('발행일을 고르세요.', 'bad');
+    const bad = (el, msg) => { el.classList.add('is-bad'); el.focus(); say(msg, 'bad'); return true; };
+    [$('#fTitle'), $('#fDesc'), $('#fSlug'), $('#fDate')].forEach((el) => el.classList.remove('is-bad'));
+
+    if (!title) return bad($('#fTitle'), '제목을 입력하세요.');
+    if (description.length < 10) return bad($('#fDesc'), '미리보기 문장을 10자 이상 쓰세요. 검색결과에 그대로 나옵니다.');
+    if (!slug) return bad($('#fSlug'), '주소 칸이 비어 있습니다. 회색 글씨는 예시이고, 직접 입력해야 합니다.');
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return bad($('#fSlug'), '주소는 영문 소문자·숫자·하이픈만 됩니다. 한글·공백·대문자는 쓸 수 없습니다.');
+    if (!pubDate) return bad($('#fDate'), '발행일을 고르세요.');
 
     const body = htmlToMd(doc.innerHTML);
     const path = `${POSTS}/${slug}/index.mdx`;
@@ -582,7 +629,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     say('저장 중...');
     $('#btnSave').disabled = true;
     try {
-      const res = await putFile(path, b64enc(buildFile({ title, description, pubDate, tags, draft }, body)), `글: ${title}`, sha);
+      const res = await putFile(path, b64enc(buildFile({ title, description, pubDate, tags, draft, spacing }, body)), `글: ${title}`, sha);
       current = { slug, sha: res.content.sha };
       say(draft ? '저장했습니다 (초안 — 사이트에는 안 올라갑니다)' : '저장했습니다. 1~2분 뒤 사이트에 반영됩니다.', 'ok');
       loadList();
@@ -710,6 +757,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     font-family: inherit; font-size: .9375rem;
   }
   .f:focus { outline: none; border-color: var(--accent); }
+  .f.is-bad { border-color: #cf222e; box-shadow: 0 0 0 3px rgba(207,34,46,.15); }
   .f--title { font-size: 1.375rem; font-weight: 700; letter-spacing: -.03em; padding: .7rem .8rem; }
   .f--desc { resize: vertical; line-height: 1.7; }
   .ed__row { display: grid; grid-template-columns: 1.2fr .8fr 1.4fr; gap: .6rem; }

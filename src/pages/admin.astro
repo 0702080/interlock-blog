@@ -500,6 +500,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
       `title: ${yq(d.title)}`,
       `description: ${yq(d.description)}`,
       `pubDate: ${d.pubDate}`,
+      d.updatedDate ? `updatedDate: ${d.updatedDate}` : null,
       d.tags.length ? `tags: [${d.tags.map(yq).join(', ')}]` : null,
       d.spacing && d.spacing !== 'normal' ? `spacing: ${d.spacing}` : null,
       d.draft ? 'draft: true' : null,
@@ -626,12 +627,22 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     const path = `${POSTS}/${slug}/index.mdx`;
     const sha = current.slug === slug ? current.sha : null;
 
+    // 기존 글을 고치면 오늘을 수정일로 기록합니다.
+    // 목록이 '마지막으로 손댄 날' 순서라, 이게 있어야 위로 올라옵니다.
+    const today = new Date().toLocaleDateString('sv-SE');
+    const updatedDate = sha && pubDate !== today ? today : '';
+
     say('저장 중...');
     $('#btnSave').disabled = true;
     try {
-      const res = await putFile(path, b64enc(buildFile({ title, description, pubDate, tags, draft, spacing }, body)), `글: ${title}`, sha);
+      const res = await putFile(path, b64enc(buildFile({ title, description, pubDate, updatedDate, tags, draft, spacing }, body)), `글: ${title}`, sha);
       current = { slug, sha: res.content.sha };
-      say(draft ? '저장했습니다 (초안 — 사이트에는 안 올라갑니다)' : '저장했습니다. 1~2분 뒤 사이트에 반영됩니다.', 'ok');
+      say(
+        draft
+          ? '저장했습니다 (초안 — 사이트에는 안 올라갑니다)'
+          : '저장했습니다. 1~2분 뒤 사이트에 반영됩니다.' + (updatedDate ? ' 목록 맨 위로 올라갑니다.' : ''),
+        'ok'
+      );
       loadList();
     } catch (e) {
       const extra = String(e.message).startsWith('409') ? ' — 다른 곳에서 고친 내용이 있습니다. 글을 다시 불러오세요.' : '';

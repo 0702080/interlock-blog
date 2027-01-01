@@ -1,13 +1,12 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { render } from 'astro:content';
+import { getSortedPosts } from '../../lib/posts';
 import type { GetStaticPaths } from 'astro';
 import Post from '../../layouts/Post.astro';
 import MdImage from '../../components/MdImage.astro';
 
 export const getStaticPaths: GetStaticPaths = async () => {
-  const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
-    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
-  );
+  const posts = await getSortedPosts();
 
   return posts.map((post) => {
     // 같은 태그를 공유하는 글을 최대 3개까지 (최신순)

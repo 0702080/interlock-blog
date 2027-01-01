@@ -19,6 +19,9 @@ const here = Astro.url.pathname.replace(/\/$/, '');
       })}
     </nav>
 
+    {/* 글쓰기 토큰이 있는 본인에게만 보입니다 */}
+    <a class="hd__write" id="hdWrite" href={url('/admin')} hidden>글쓰기</a>
+
     <button class="hd__theme" id="themeBtn" type="button" aria-label="밝게/어둡게 전환">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
         <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
@@ -34,27 +37,49 @@ const here = Astro.url.pathname.replace(/\/$/, '');
     backdrop-filter: saturate(150%) blur(10px);
   }
   .hd__in { display: flex; align-items: center; gap: 1.5rem; height: 60px; }
-  .hd__logo { font-weight: 700; font-size: 1.0625rem; letter-spacing: -.03em; }
+  .hd__logo { font-weight: 700; font-size: 1.0625rem; letter-spacing: -.03em; white-space: nowrap; }
   .hd__nav { display: flex; gap: .25rem; margin-left: auto; }
   .hd__link {
-    padding: .4rem .7rem; border-radius: 7px; font-size: .9375rem;
+    padding: .4rem .7rem; border-radius: 7px; font-size: .9375rem; white-space: nowrap;
     color: var(--muted); transition: color .15s, background .15s;
   }
   .hd__link:hover { color: var(--fg); background: var(--surface); }
   .hd__link.is-on { color: var(--fg); font-weight: 600; }
+  .hd__write {
+    padding: .4rem .85rem; border-radius: 8px;
+    background: var(--accent); color: #fff;
+    font-size: .8125rem; font-weight: 600; white-space: nowrap;
+  }
+  .hd__write:hover { filter: brightness(1.08); }
   .hd__theme {
     display: grid; place-items: center; width: 34px; height: 34px;
     border: 1px solid var(--line); border-radius: 8px;
     background: transparent; color: var(--muted); cursor: pointer;
   }
   .hd__theme:hover { color: var(--fg); background: var(--surface); }
-  @media (max-width: 520px) {
-    .hd__in { gap: .5rem; }
-    .hd__link { padding: .4rem .5rem; font-size: .875rem; }
+  @media (max-width: 640px) {
+    .hd__in { gap: .35rem; }
+    .hd__logo { font-size: .9375rem; }
+    .hd__nav { gap: 0; }
+    .hd__link { padding: .35rem .3rem; font-size: .8125rem; }
+    .hd__write { padding: .35rem .6rem; font-size: .75rem; }
+    .hd__theme { width: 30px; height: 30px; }
+  }
+  @media (max-width: 380px) {
+    .hd__logo { font-size: .875rem; }
+    .hd__link { font-size: .75rem; }
   }
 </style>
 
 <script>
+  // 글쓰기 화면을 연결해 둔 브라우저에서만 '글쓰기' 버튼을 띄웁니다
+  try {
+    if (localStorage.getItem('interlock-admin-token')) {
+      const w = document.getElementById('hdWrite');
+      if (w) w.hidden = false;
+    }
+  } catch {}
+
   const btn = document.getElementById('themeBtn');
   btn?.addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';

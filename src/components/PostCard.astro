@@ -21,7 +21,11 @@ const fmt = (x: Date) =>
       {cover ? (
         <Image src={cover} alt="" widths={[400, 760]} sizes="(max-width: 760px) 100vw, 380px" loading="lazy" />
       ) : (
-        <span class="tile__ph" aria-hidden="true">인터락 노트</span>
+        <span class="tile__ph" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" /><rect x="5" y="10" width="14" height="10" rx="2.5" />
+          </svg>
+        </span>
       )}
       {d.youtube && <span class="tile__vid">영상</span>}
     </div>
@@ -39,7 +43,7 @@ const fmt = (x: Date) =>
 
   {d.tags.length > 0 && (
     <ul class="tile__tags">
-      {d.tags.slice(0, 4).map((t) => (
+      {d.tags.slice(0, 3).map((t) => (
         <li><a href={url(`/tags/${encodeURIComponent(t)}`)}>{t}</a></li>
       ))}
     </ul>
@@ -53,11 +57,7 @@ const fmt = (x: Date) =>
     background: var(--bg);
     transition: border-color .18s, transform .18s, box-shadow .18s;
   }
-  .tile:hover {
-    border-color: var(--accent);
-    transform: translateY(-3px);
-    box-shadow: 0 10px 26px -18px rgba(0, 0, 0, .5);
-  }
+  .tile:hover { border-color: var(--line-strong); transform: translateY(-2px); }
 
   .tile__link { display: flex; flex-direction: column; flex: 1; }
 
@@ -66,34 +66,32 @@ const fmt = (x: Date) =>
     border-bottom: 1px solid var(--line); overflow: hidden;
   }
   .tile__thumb :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .tile__ph {
-    position: absolute; inset: 0; display: grid; place-items: center;
-    font-size: .875rem; font-weight: 600; letter-spacing: .02em; color: var(--faint);
-  }
+  .tile__ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--line-strong); }
   .tile__vid {
     position: absolute; right: 10px; top: 10px;
     padding: .15rem .5rem; border-radius: 5px;
     background: rgba(0, 0, 0, .65); color: #fff; font-size: .6875rem;
   }
 
-  .tile__body { flex: 1; display: flex; flex-direction: column; padding: 1.1rem 1.2rem .9rem; }
+  .tile__body { flex: 1; display: flex; flex-direction: column; padding: 1rem 1.1rem .85rem; }
   .tile__title {
-    font-size: 1.125rem; line-height: 1.45; letter-spacing: -.03em;
+    font-size: 1.0625rem; line-height: 1.5; letter-spacing: -.03em;
+    min-height: calc(1.0625rem * 1.5 * 2);   /* 두 줄 자리를 미리 잡아 높이를 맞춥니다 */
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
   .tile:hover .tile__title { color: var(--accent); }
   .tile__desc {
-    margin-top: .5rem; font-size: .9rem; line-height: 1.65; color: var(--muted);
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    margin-top: .45rem; font-size: .875rem; line-height: 1.6; color: var(--muted);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
   .tile__meta {
-    display: flex; flex-wrap: wrap; gap: .5rem; margin-top: auto; padding-top: .9rem;
+    display: flex; flex-wrap: wrap; gap: .5rem; margin-top: auto; padding-top: .8rem;
     font-size: .75rem; color: var(--faint);
   }
 
   .tile__tags {
-    display: flex; flex-wrap: wrap; gap: .3rem;
-    padding: 0 1.2rem 1.1rem; list-style: none;
+    display: flex; flex-wrap: nowrap; gap: .3rem; overflow: hidden;
+    padding: 0 1.1rem 1rem; list-style: none;
   }
   .tile__tags a {
     display: inline-block; padding: .15rem .55rem; border-radius: 999px;

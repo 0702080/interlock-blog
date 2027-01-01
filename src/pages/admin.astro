@@ -102,7 +102,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
         <input type="file" id="filePick" accept="image/*" multiple hidden />
         <span class="sep"></span>
         <button class="tool" data-cmd="removeFormat" title="서식 지우기">서식 지우기</button>
-        <span class="tools__hint">사진은 끌어다 놓거나 Ctrl+V 로도 넣을 수 있습니다</span>
+        <span class="tools__hint">사진: 끌어다 놓기 · Ctrl+V · ⠿ 끌어 위치 이동 · 파란 점으로 크기 조절</span>
       </div>
 
       <div class="ed__wrap" id="dropzone">
@@ -231,12 +231,20 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
 
     img.setAttribute('data-src', path);
     img.setAttribute('data-w', w);
+    img.setAttribute('draggable', 'false');
     img.src = displaySrc(path);
     img.removeAttribute('width');
     img.removeAttribute('height');
 
     img.replaceWith(fig);
     fig.appendChild(img);
+
+    // 위아래로 끌어 옮기는 손잡이
+    const grip = document.createElement('span');
+    grip.className = 'ed-grip';
+    grip.title = '끌어서 위아래로 옮기기';
+    grip.textContent = '⠿';
+    fig.appendChild(grip);
 
     const handle = document.createElement('span');
     handle.className = 'ed-handle';
@@ -305,6 +313,76 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
     document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
   });
 
+  /* ---------- 사진을 문단과 같은 높이로 끌어올립니다 ---------- */
+  function normalizeDoc() {
+    doc.querySelectorAll('.ed-fig').forEach((fig) => {
+      if (fig.parentElement === doc) return;
+      let block = fig.parentElement;
+      while (block.parentElement && block.parentElement !== doc) block = block.parentElement;
+      doc.insertBefore(fig, block.nextSibling);
+    });
+    doc.querySelectorAll('p').forEach((p) => {
+      if (!p.textContent.trim() && !p.querySelector('img, br')) p.remove();
+    });
+    if (!doc.firstChild) doc.innerHTML = '<p><br></p>';
+  }
+
+  /* ---------- 사진 위아래로 옮기기 ---------- */
+  let move = null;
+
+  function insertPointAt(y) {
+    const kids = [...doc.children].filter(
+      (n) => n !== move.fig && !n.classList.contains('ed-drop-line')
+    );
+    for (const k of kids) {
+      const r = k.getBoundingClientRect();
+      if (y < r.top + r.height / 2) return k;
+    }
+    return null;                       // 맨 끝
+  }
+
+  doc.addEventListener('pointerdown', (ev) => {
+    if (!ev.target.closest) return;
+    if (ev.target.closest('.ed-handle')) return;          // 크기 조절이 우선
+    const grip = ev.target.closest('.ed-grip');
+    const img = ev.target.closest('.ed-fig img');
+    if (!grip && !img) return;
+    // 휴대폰에서 사진을 쓸어 넘기면 화면이 스크롤돼야 하므로, 손잡이로만 옮깁니다
+    if (!grip && ev.pointerType === 'touch') return;
+
+    ev.preventDefault();
+    move = { fig: (grip || img).closest('.ed-fig'), startY: ev.clientY, active: false };
+  });
+
+  window.addEventListener('pointermove', (ev) => {
+    if (!move) return;
+    if (!move.active) {
+      if (Math.abs(ev.clientY - move.startY) < 6) return;
+      move.active = true;
+      move.fig.classList.add('is-moving');
+      doc.classList.add('is-dragging');
+      move.marker = document.createElement('div');
+      move.marker.className = 'ed-drop-line';
+    }
+    move.before = insertPointAt(ev.clientY);
+    if (move.before) doc.insertBefore(move.marker, move.before);
+    else doc.appendChild(move.marker);
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!move) return;
+    if (move.active) {
+      move.marker.remove();
+      move.fig.classList.remove('is-moving');
+      doc.classList.remove('is-dragging');
+      if (move.before) doc.insertBefore(move.fig, move.before);
+      else doc.appendChild(move.fig);
+      normalizeDoc();
+      say('사진을 옮겼습니다.', 'ok');
+    }
+    move = null;
+  });
+
   /* ---------- 사진 크기 조절 ---------- */
   doc.addEventListener('pointerdown', (ev) => {
     const handle = ev.target.closest && ev.target.closest('.ed-handle');
@@ -359,8 +437,9 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
           im.removeAttribute('data-fresh');
           wrapImage(im, path);
         });
+        normalizeDoc();
       }
-      say('사진을 넣었습니다. 오른쪽 아래 파란 점을 끌면 크기가 바뀝니다.', 'ok');
+      say('사진을 넣었습니다. ⠿ 를 끌면 위치, 파란 점을 끌면 크기가 바뀝니다.', 'ok');
     } catch (e) {
       say('사진 올리기 실패: ' + e.message, 'bad');
     }
@@ -455,6 +534,7 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
       $('#fTags').value = (data.tags || []).join(', ');
       $('#fDraft').checked = !!data.draft;
       doc.innerHTML = mdToHtml(body) || '<p><br></p>';
+      normalizeDoc();
       $('#list').hidden = true;
       say('불러왔습니다: ' + slug, 'ok');
     } catch (e) {
@@ -671,6 +751,20 @@ const RAW = `https://raw.githubusercontent.com/${GITHUB.owner}/${GITHUB.repo}/${
   .paper :global(.ed-fig) { position: relative; margin: 1.4rem auto; max-width: 100%; }
   .paper :global(.ed-fig img) {
     width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--line);
+  }
+  .paper :global(.ed-fig img) { cursor: grab; -webkit-user-drag: none; user-select: none; }
+  .paper :global(.ed-fig.is-moving) { opacity: .35; }
+  .paper.is-dragging { user-select: none; cursor: grabbing; }
+  .paper :global(.ed-grip) {
+    position: absolute; left: 8px; top: 8px;
+    display: grid; place-items: center; width: 26px; height: 26px;
+    border-radius: 6px; background: rgba(0,0,0,.55); color: #fff;
+    font-size: .9rem; line-height: 1; cursor: grab; touch-action: none;
+    opacity: 0; transition: opacity .15s;
+  }
+  .paper :global(.ed-fig:hover .ed-grip) { opacity: 1; }
+  .paper :global(.ed-drop-line) {
+    height: 3px; margin: .5rem 0; border-radius: 2px; background: var(--accent);
   }
   .paper :global(.ed-handle) {
     position: absolute; right: -8px; bottom: -8px; width: 18px; height: 18px;
